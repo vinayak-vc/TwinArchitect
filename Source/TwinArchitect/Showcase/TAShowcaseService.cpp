@@ -13,6 +13,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
+#include "RHI.h"
+#include "RenderCore.h"
 #include "Misc/FileHelper.h"
 #include "Misc/App.h"
 #include "Engine/Engine.h"
@@ -135,6 +137,8 @@ bool UTAShowcaseService::SampleFrame(float DeltaSeconds)
 		const UTACameraDirector* Dir = BoundDirector.Get();
 		FrameSeconds.Add(FApp::GetDeltaTime());
 		FrameShot.Add(Dir ? FMath::Max(0, Dir->GetLastStartedShot()) : 0);
+		// Where the time goes: the game thread, the render thread and the GPU, in ms (what `stat unit` shows).
+		ThreadSamples.Add(FVector3f(FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())));
 	}
 	return true;
 }
@@ -223,6 +227,9 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	bPlaying = true;
 	CurrentId = FPaths::GetBaseFilename(Path);
 	PrebuildGlowFor(Script);
+	// No collision is cooked for the streamed map tiles while a showcase flies (nothing is picked in a cinematic): one of the biggest per-tile costs.
+	if (UTAGeoSubsystem* GeoSub = World->GetSubsystem<UTAGeoSubsystem>()) { bCollidersWere = GeoSub->SetMeshColliders(false); bCollidersChanged = true; }
+	ThreadSamples.Reset();
 	if (APlayerController* FpsPC = World->GetFirstPlayerController()) { bFpsWasOn = UTAFpsOverlayWidget::IsOn(); UTAFpsOverlayWidget::Set(FpsPC, true); } // the counter is in every recording
 	if (UTABuildingNamesService* N = World->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(false, false); } // clean cinematic picture; a shot can turn them back on
 	if (!Dir->PlayScript(Script, &Error))
@@ -316,6 +323,11 @@ void UTAShowcaseService::HandleStopped()
 		FString Why;
 		if (!Execute(A, &Why)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s end: \"%s\" failed: %s"), *CurrentId, *A.Do, *Why); }
 	}
+	if (bCollidersChanged)
+	{
+		if (UWorld* CW = GetWorld()) { if (UTAGeoSubsystem* GeoSub = CW->GetSubsystem<UTAGeoSubsystem>()) { GeoSub->SetMeshColliders(bCollidersWere); } }
+		bCollidersChanged = false;
+	}
 	if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* N = W->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(UTABuildingNamesService::LoadEnabledSetting(), false); } } // back to the user's own choice
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" ended."), *CurrentId);
 	if (UWorld* FW = GetWorld()) { if (APlayerController* FpsPC = FW->GetFirstPlayerController()) { UTAFpsOverlayWidget::Set(FpsPC, bFpsWasOn); } }
@@ -324,6 +336,15 @@ void UTAShowcaseService::HandleStopped()
 	{
 		UE_LOG(LogTwinArchitect, Log, TEXT("Showcase perf \"%s\": %d frames, average %.1f fps, 1%% low %.1f fps, worst frame %.0f ms, %d frames slower than 16.7 ms\n%s"),
 			*CurrentId, Perf.Frames, Perf.AvgFps, Perf.OnePercentLowFps, Perf.WorstMs, Perf.SlowFrames, *Perf.PerShot);
+	}
+	if (ThreadSamples.Num() > 0)
+	{
+		TMap<int32, FVector4f> Sum; // x game, y render, z gpu, w count
+		for (int32 i = 0; i < ThreadSamples.Num() && i < FrameShot.Num(); ++i) { FVector4f& A = Sum.FindOrAdd(FrameShot[i]); A += FVector4f(ThreadSamples[i].X, ThreadSamples[i].Y, ThreadSamples[i].Z, 1.f); }
+		TArray<int32> Keys; Sum.GetKeys(Keys); Keys.Sort();
+		FString Lines;
+		for (const int32 K : Keys) { const FVector4f& A = Sum[K]; Lines += FString::Printf(TEXT("  shot %d game %.1f ms, render %.1f ms, GPU %.1f ms (averages)\n"), K, A.X / A.W, A.Y / A.W, A.Z / A.W); }
+		UE_LOG(LogTwinArchitect, Log, TEXT("Showcase threads \"%s\":\n%s"), *CurrentId, *Lines);
 	}
 	if (bAutoRun) { FPlatformMisc::RequestExit(false); }
 }
@@ -419,7 +440,7 @@ bool UTAShowcaseService::DoTower(const FTACineAction& A, FString* Why)
 	FTABuildingInstance Inst;
 	Inst.Id = FGuid::NewGuid();
 	Inst.Site = Proj->GetBuildSite();
-	if (Inst.Site.Lat == 0.0 && Inst.Site.Lon == 0.0) { Inst.Site = FTAGeoPoint{ 25.3078, 51.5174, 0.0 }; Proj->SetBuildSite(Inst.Site); }
+	if (Inst.Site.Lat == 0.0 && Inst.Site.Lon == 0.0) { Inst.Site = FTAGeoPoint{ 25.3078, 51.5174, 0.0 }; Proj->SetBuildSiteQuiet(Inst.Site); }
 	Inst.Spec.Form = Form;
 	Inst.Spec.Floors = FMath::Clamp(FMath::RoundToInt(A.Value), 8, 120);
 	Inst.Spec.FloorHeight = 4.2f;
@@ -501,7 +522,7 @@ bool UTAShowcaseService::Execute(const FTACineAction& A, FString* OutWhy)
 	{
 		double Lat = 0.0, Lon = 0.0;
 		if (!FTAShowcase::ParseLatLon(Arg, Lat, Lon)) { return Fail(TEXT("bad lat,lon")); }
-		if (UTAProjectSubsystem* Proj = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTAProjectSubsystem>() : nullptr) { Proj->SetBuildSite(FTAGeoPoint{ Lat, Lon, 0.0 }); return true; }
+		if (UTAProjectSubsystem* Proj = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTAProjectSubsystem>() : nullptr) { Proj->SetBuildSiteQuiet(FTAGeoPoint{ Lat, Lon, 0.0 }); return true; }
 		return Fail(TEXT("no project"));
 	}
 	if (Do == TEXT("tower")) { return DoTower(A, OutWhy); }

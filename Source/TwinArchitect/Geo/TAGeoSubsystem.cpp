@@ -91,6 +91,15 @@ UArcGISMapComponent* UTAGeoSubsystem::GetMapComponent() const
 	return MapActor ? MapActor->GetMapComponent() : nullptr;
 }
 
+bool UTAGeoSubsystem::SetMeshColliders(bool bOn)
+{
+	UArcGISMapComponent* MapComp = GetMapComponent();
+	if (!MapComp) { return true; }
+	const bool bWas = MapComp->GetAreMeshCollidersEnabled();
+	if (bWas != bOn) { MapComp->SetAreMeshCollidersEnabled(bOn); }
+	return bWas;
+}
+
 bool UTAGeoSubsystem::IsMapReady() const
 {
 	UArcGISMapComponent* MapComp = GetMapComponent();

@@ -96,6 +96,8 @@ public:
 
 	/** True once the ArcGIS map has a spatial reference, i.e. GeoToWorld/WorldToGeo give real values. */
 	bool IsMapReady() const;
+	/** Turns the map tiles' mesh colliders on / off; returns the state it had. Off, no collision is cooked for streamed tiles (a big cost while flying), but nothing can be picked by a trace. */
+	bool SetMeshColliders(bool bOn);
 
 	/** The ArcGIS view's elevation provider (null until the map has a view). Used by UTAElevationService. */
 	class UArcGISElevationProvider* GetElevationProvider() const;

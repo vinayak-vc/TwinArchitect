@@ -73,6 +73,8 @@ public:
 	// Typed mutators
 	void SetLocation(const FTAGeoPoint& NewLocation);
 	void SetBuildSite(const FTAGeoPoint& NewSite);
+	/** Sets the build site WITHOUT telling anyone (no re-placing of every component, no environment re-apply): for cinematics, where that cost a 2.7 s hitch. */
+	void SetBuildSiteQuiet(const FTAGeoPoint& NewSite) { Project.BuildSite = NewSite; }
 	FTAGeoPoint GetBuildSite() const;
 	void ClearBuildSite();
 	void SetAiStructure(const FTABuildingInstance& NewBuilding);

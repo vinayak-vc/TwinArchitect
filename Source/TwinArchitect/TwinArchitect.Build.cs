@@ -26,6 +26,7 @@ public class TwinArchitect : ModuleRules
 			"SlateCore",
 			"HTTP",
 			"DLSSBlueprint", // DLSS super resolution (the DLSS plugin): see Core/TADlss.h
+			"RHI", "RenderCore", // GPU frame time for the showcase perf report
 			"Json",
 			"JsonUtilities",
 			"WebSockets",

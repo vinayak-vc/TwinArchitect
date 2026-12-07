@@ -81,6 +81,9 @@ private:
 	bool bHudOn = false;
 	bool bGlowWater = false;
 	bool bFpsWasOn = false;
+	bool bCollidersWere = true;
+	bool bCollidersChanged = false;
+	TArray<FVector3f> ThreadSamples;
 	bool bGlowPrebuilt = false; // both networks are built (hidden) ahead of their shot, so no mesh build hitches the camera move
 	bool bGlowDrain = false;
 	bool bRisk = false;

@@ -732,3 +732,5 @@ What to look at, because only PIE shows it:
 - IFC 3D preview and the Relationships graph now fill the whole card and follow its real size, so the model sits in the middle of the card.
 - FPS counter: F10 or ta.fps (also automatic while a showcase plays): fps, frame ms, 1% low, worst frame, DLSS state.
 - Test helpers: ta.shot <name> saves the 3D picture to Saved/QA; -TAExec="@40|ta.shot a|ta.ppv|quit" runs console commands unattended in a -game run; ta.ppv lists post-process volumes.
+
+- (round 3b, from the owner's first log: avg 26.8 fps, 1% low 1.2 fps, 2.7 s hitch at the site shot) The 'site' action called SetBuildSite, which broadcasts a Location change: the component service re-placed all 724 components and the environment re-applied itself. Showcases now use SetBuildSiteQuiet (no broadcast). While a showcase plays the map tiles' mesh colliders are switched off (no collision cooked for streamed tiles) and restored when it ends. The log now also prints 'Showcase threads': average game / render / GPU ms per shot, so the next run says which side limits the frame rate.
