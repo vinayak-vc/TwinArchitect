@@ -69,6 +69,23 @@ void UTAPaintedChart::SetChartSize(float InWidth, float InHeight)
 	}
 }
 
+void UTAPaintedChart::SetFillSize(float MinW, float MinH)
+{
+	bFillSize = true;
+	ChartWidth = FMath::Max(20.f, MinW);
+	ChartHeight = FMath::Max(20.f, MinH);
+	if (WidgetTree && WidgetTree->RootWidget)
+	{
+		if (USizeBox* Box = Cast<USizeBox>(WidgetTree->RootWidget))
+		{
+			Box->ClearWidthOverride();
+			Box->ClearHeightOverride();
+			Box->SetMinDesiredWidth(ChartWidth);
+			Box->SetMinDesiredHeight(ChartHeight);
+		}
+	}
+}
+
 TSharedRef<SWidget> UTAPaintedChart::RebuildWidget()
 {
 	BuildTree();
@@ -82,8 +99,8 @@ void UTAPaintedChart::BuildTree()
 		return;
 	}
 	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ChartBox"));
-	Box->SetWidthOverride(ChartWidth);
-	Box->SetHeightOverride(ChartHeight);
+	if (bFillSize) { Box->SetMinDesiredWidth(ChartWidth); Box->SetMinDesiredHeight(ChartHeight); }
+	else { Box->SetWidthOverride(ChartWidth); Box->SetHeightOverride(ChartHeight); }
 	WidgetTree->RootWidget = Box;
 }
 

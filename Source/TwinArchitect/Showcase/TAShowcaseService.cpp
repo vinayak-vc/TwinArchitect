@@ -12,6 +12,7 @@
 #include "Geo/TAGeoSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
+#include "UnrealClient.h"
 #include "Misc/FileHelper.h"
 #include "Misc/App.h"
 #include "Engine/Engine.h"
@@ -25,6 +26,7 @@
 #include "Twin/TATwinSimService.h"
 #include "UI/TAG2Screens.h"
 #include "UI/TASemanticMapperScreen.h"
+#include "UI/TAFpsOverlayWidget.h"
 #include "UI/TAShowcaseHud.h"
 #include "UI/TAToastSubsystem.h"
 #include "UI/TAUseCaseDesignerScreen.h"
@@ -84,6 +86,31 @@ void UTAShowcaseService::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		bProfileGpu = FParse::Param(FCommandLine::Get(), TEXT("TAProfileGPU"));
 		StartAutoRun(AutoId);
+	}
+
+	// A command-line script for looking at the rendering without anyone at the keyboard: -TAExec="@20|HighResShot 1|@3|showflag.bloom 0|@2|HighResShot 1|@2|quit"
+	// ("@N" waits N seconds; the other parts are console commands). Used to find what draws something on the screen.
+	FString ExecScript;
+	if (GetWorld() && GetWorld()->IsGameWorld() && FParse::Value(FCommandLine::Get(), TEXT("-TAExec="), ExecScript) && !ExecScript.IsEmpty())
+	{
+		TArray<FString> Parts;
+		ExecScript.ParseIntoArray(Parts, TEXT("|"));
+		TSharedRef<TArray<FString>> Queue = MakeShared<TArray<FString>>(Parts);
+		TSharedRef<double> WaitUntil = MakeShared<double>(FPlatformTime::Seconds());
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Queue, WaitUntil](float)
+		{
+			if (FPlatformTime::Seconds() < *WaitUntil) { return true; }
+			while (Queue->Num() > 0)
+			{
+				const FString Cmd = (*Queue)[0].TrimStartAndEnd();
+				Queue->RemoveAt(0);
+				if (Cmd.StartsWith(TEXT("@"))) { *WaitUntil = FPlatformTime::Seconds() + FCString::Atod(*Cmd.Mid(1)); return true; }
+				if (Cmd.Equals(TEXT("quit"), ESearchCase::IgnoreCase)) { FPlatformMisc::RequestExit(false); return false; }
+				UE_LOG(LogTwinArchitect, Log, TEXT("TAExec: %s"), *Cmd);
+				if (GEngine && GetWorld()) { GEngine->Exec(GetWorld(), *Cmd); }
+			}
+			return false;
+		}), 0.25f);
 	}
 }
 
@@ -196,6 +223,7 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	bPlaying = true;
 	CurrentId = FPaths::GetBaseFilename(Path);
 	PrebuildGlowFor(Script);
+	if (APlayerController* FpsPC = World->GetFirstPlayerController()) { bFpsWasOn = UTAFpsOverlayWidget::IsOn(); UTAFpsOverlayWidget::Set(FpsPC, true); } // the counter is in every recording
 	if (UTABuildingNamesService* N = World->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(false, false); } // clean cinematic picture; a shot can turn them back on
 	if (!Dir->PlayScript(Script, &Error))
 	{
@@ -290,6 +318,7 @@ void UTAShowcaseService::HandleStopped()
 	}
 	if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* N = W->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(UTABuildingNamesService::LoadEnabledSetting(), false); } } // back to the user's own choice
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" ended."), *CurrentId);
+	if (UWorld* FW = GetWorld()) { if (APlayerController* FpsPC = FW->GetFirstPlayerController()) { UTAFpsOverlayWidget::Set(FpsPC, bFpsWasOn); } }
 	const FPerfReport Perf = MakeReport(FrameSeconds, FrameShot, ShotNames);
 	if (Perf.Frames > 0)
 	{
@@ -723,4 +752,25 @@ static FAutoConsoleCommandWithWorldAndArgs GTAShowcaseCmd(
 		if (Args[0].Equals(TEXT("stop"), ESearchCase::IgnoreCase)) { S->Stop(); return; }
 		FString Error;
 		if (!S->Play(Args[0], &Error)) { UE_LOG(LogTwinArchitect, Warning, TEXT("ta.showcase: %s"), *Error); }
+	}));
+
+// ta.shot <name>: a screenshot of the picture (3D only, no UI) into Saved/QA/<name>.png. Used with -TAExec to compare rendering settings.
+static FAutoConsoleCommand GTAShotCmd(
+	TEXT("ta.shot"),
+	TEXT("ta.shot <name>: saves the 3D picture to Saved/QA/<name>.png (no UI)."),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+	{
+		const FString Name = Args.Num() > 0 ? Args[0] : TEXT("shot");
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("QA") / (Name + TEXT(".png"))), /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GTAFpsCmd(
+	TEXT("ta.fps"),
+	TEXT("The frame-rate counter: ta.fps | ta.fps on | ta.fps off (F10 toggles it too)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (!PC) { return; }
+		if (Args.Num() >= 1) { UTAFpsOverlayWidget::Set(PC, Args[0].Equals(TEXT("on"), ESearchCase::IgnoreCase)); }
+		else { UTAFpsOverlayWidget::Toggle(PC); }
 	}));

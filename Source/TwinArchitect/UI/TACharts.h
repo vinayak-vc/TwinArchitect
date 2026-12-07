@@ -25,6 +25,8 @@ class TWINARCHITECT_API UTAPaintedChart : public UTAWidgetBase
 
 public:
 	void SetChartSize(float InWidth, float InHeight);
+	/** The chart fills the room its parent gives it (never smaller than MinW x MinH); what it draws and picks follows the real size. */
+	void SetFillSize(float MinW, float MinH);
 	float GetChartWidth() const { return ChartWidth; }
 	float GetChartHeight() const { return ChartHeight; }
 
@@ -34,8 +36,9 @@ protected:
 	/** The mouse position in chart-local pixels. */
 	static FVector2D LocalMouse(const FGeometry& G, const FPointerEvent& E);
 
-	float ChartWidth = 160.f;
-	float ChartHeight = 160.f;
+	mutable float ChartWidth = 160.f;   // mutable: a filling chart takes the size it was given while painting
+	mutable float ChartHeight = 160.f;
+	bool bFillSize = false;
 };
 
 /** BT-75: a ring of coloured segments with a big centre number and a small caption; a 0.3 s sweep when the data changes; hover and click give the segment index. */

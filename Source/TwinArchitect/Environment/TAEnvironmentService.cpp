@@ -749,10 +749,9 @@ void UTAEnvironmentService::EnsureLightingRig()
 			V->Settings.bOverride_LensFlareIntensity = true;
 			V->Settings.LensFlareIntensity = 0.f;
 			// BT-126: the selection / hover outline (a post-process material, present once Tools/CreateOutlineMaterial.py has run).
-			if (UMaterialInterface* Outline = FTAOutline::LoadOutlineMaterial())
-			{
-				V->Settings.AddBlendable(Outline, 1.f);
-			}
+			// The outline material is NOT added: it reads the custom-depth STENCIL, which this project does not enable (r.CustomDepth is depth only), so
+			// its buffer held garbage and it drew a stone-like frame around the whole picture (found 2026-12-07 with screenshot A/B runs). Turning the
+			// stencil on (r.CustomDepth=3) gave a black screen with DLSS, so the hover / selection outline stays off until that is solved properly.
 			if (World->IsGameWorld()) { FTADlss::ApplyDefault(World); } // DLSS upscaling for 60 fps where the GPU supports it
 		}
 	}
@@ -832,3 +831,26 @@ void UTAEnvironmentService::ApplyLighting()
 	}
 	OnTimeOfDayChanged.Broadcast(CurrentHours);
 }
+
+// ta.ppv: lists the post-process volumes of the level with what they add (blendable materials, dirt mask, vignette): finding what draws on the picture.
+static FAutoConsoleCommandWithWorldAndArgs GTAPpvCmd(
+	TEXT("ta.ppv"),
+	TEXT("Lists the post-process volumes: their blendables, bloom dirt mask and vignette."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (!World) { return; }
+		if (Args.Num() > 0 && Args[0] == TEXT("clear"))
+		{
+			for (TActorIterator<APostProcessVolume> It(World); It; ++It) { It->Settings.WeightedBlendables.Array.Reset(); }
+			UE_LOG(LogTwinArchitect, Log, TEXT("ta.ppv: blendables cleared."));
+			return;
+		}
+		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+		{
+			const FPostProcessSettings& S = It->Settings;
+			UE_LOG(LogTwinArchitect, Log, TEXT("ta.ppv: %s unbound=%d priority=%.1f enabled=%d blendables=%d dirtMask=%s dirtIntensity=%.2f(override %d) vignette=%.2f(override %d) bloom=%.2f lensFlare=%.2f grain=%.2f"),
+				*It->GetName(), It->bUnbound ? 1 : 0, It->Priority, It->bEnabled ? 1 : 0, S.WeightedBlendables.Array.Num(), S.BloomDirtMask ? *S.BloomDirtMask->GetPathName() : TEXT("none"),
+				S.BloomDirtMaskIntensity, S.bOverride_BloomDirtMaskIntensity ? 1 : 0, S.VignetteIntensity, S.bOverride_VignetteIntensity ? 1 : 0, S.BloomIntensity, S.LensFlareIntensity, S.FilmGrainIntensity);
+			for (const FWeightedBlendable& B : S.WeightedBlendables.Array) { UE_LOG(LogTwinArchitect, Log, TEXT("ta.ppv:   blendable %s weight %.2f"), B.Object ? *B.Object->GetPathName() : TEXT("(none)"), B.Weight); }
+		}
+	}));

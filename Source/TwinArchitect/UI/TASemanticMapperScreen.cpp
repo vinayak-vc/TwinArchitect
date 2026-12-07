@@ -480,11 +480,12 @@ UWidget* UTASemanticMapperScreen::Build3D()
 	if (!Viewer->GetModel()) { Viewer->SetModel(Model); }
 	Preview = WidgetTree->ConstructWidget<UTAIfcPreviewView>(UTAIfcPreviewView::StaticClass());
 	Preview->SetViewer(Viewer);
-	Preview->SetChartSize(900.f, 560.f);
+	Preview->SetFillSize(900.f, 560.f); // fills the card: the model sits in the middle of the room it has
 	Preview->OnViewChanged = [this]() { if (Preview) { Preview->SetSelectedHighlight(Viewer->GetSelected()); } };
 	Preview->OnElementClicked = [this](int32) { Refresh(); };
 	Preview->SetSelectedHighlight(Viewer->GetSelected());
 	AddV(Left, Preview, FMargin(0.f, 0.f, 0.f, 6.f));
+	if (UVerticalBoxSlot* PS = Cast<UVerticalBoxSlot>(Preview->Slot)) { PS->SetHorizontalAlignment(HAlign_Fill); PS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
 	AddV(Left, Txt(WidgetTree, TEXT("Preview: element bounds, not the real triangles. Drag to orbit, wheel to zoom, click to select."), UTAUITheme::TextSizeCaption, Th->TextMuted));
 	if (Viewer->GetSelected() != INDEX_NONE && Model->Elements.IsValidIndex(Viewer->GetSelected()))
 	{
@@ -539,11 +540,12 @@ UWidget* UTASemanticMapperScreen::BuildRelationships()
 	if (!Graph.IsValid()) { RebuildGraph(); }
 	AddV(V, Txt(WidgetTree, FString::Printf(TEXT("RELATIONSHIPS GRAPH  -  %d nodes, %d edges"), Graph->GetNodes().Num(), Graph->GetEdges().Num()), UTAUITheme::TextSizeCaption, Th->TextMuted, true, false), FMargin(0.f, 0.f, 0.f, 4.f));
 	GraphView = WidgetTree->ConstructWidget<UTAGraphView>(UTAGraphView::StaticClass());
-	GraphView->SetChartSize(900.f, 600.f);
+	GraphView->SetFillSize(900.f, 600.f);
 	GraphView->SetGraph(Graph, FocusNode, SelectedEdge);
 	GraphView->OnNodeClicked = [this](int32 N) { ActionSelectNode(N); };
 	GraphView->OnEdgeClicked = [this](int32 E) { ActionSelectEdge(E); };
 	AddV(V, GraphView, FMargin(0.f, 0.f, 0.f, 6.f));
+	if (UVerticalBoxSlot* GS = Cast<UVerticalBoxSlot>(GraphView->Slot)) { GS->SetHorizontalAlignment(HAlign_Fill); GS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
 	AddV(V, Txt(WidgetTree, TEXT("Click a node to focus on it (click again to clear); click a line to inspect it. Blue lines are yours, grey ones came from the IFC."), UTAUITheme::TextSizeCaption, Th->TextMuted));
 	return Card(WidgetTree, V, Th);
 }

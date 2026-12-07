@@ -80,6 +80,7 @@ private:
 	bool bPlaying = false;
 	bool bHudOn = false;
 	bool bGlowWater = false;
+	bool bFpsWasOn = false;
 	bool bGlowPrebuilt = false; // both networks are built (hidden) ahead of their shot, so no mesh build hitches the camera move
 	bool bGlowDrain = false;
 	bool bRisk = false;

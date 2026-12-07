@@ -86,6 +86,7 @@ public:
 private:
 	void OnSaveShortcut();
 	void OnEscapeShortcut();
+	void OnFpsShortcut(); // F10: the frame-rate counter
 	void OnCineTourShortcut();
 	void OnSimulateShortcut();
 	void OnInsightsShortcut();

@@ -43,6 +43,7 @@
 #include "UI/TABuildingInfoWidget.h"
 #include "UI/TAColorPickerWidget.h"
 #include "UI/TAFloorPlanPopupWidget.h"
+#include "UI/TAFpsOverlayWidget.h"
 #include "UI/TAHudWidget.h"
 #include "UI/TAPanelLocation.h"
 #include "UI/TASplashWidget.h"
@@ -625,6 +626,7 @@ void ATAPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::F7, IE_Pressed, this, &ATAPlayerController::OnInsightsShortcut);
 		InputComponent->BindKey(EKeys::F8, IE_Pressed, this, &ATAPlayerController::OnDecideShortcut);
 		InputComponent->BindKey(EKeys::F9, IE_Pressed, this, &ATAPlayerController::OnBuildingIntelShortcut);
+		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &ATAPlayerController::OnFpsShortcut);
 		InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ATAPlayerController::OnCameraKeyShortcut);
 		InputComponent->BindKey(EKeys::P, IE_Pressed, this, &ATAPlayerController::OnCameraPanelShortcut);
 		InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ATAPlayerController::OnCinePauseShortcut);
@@ -989,6 +991,8 @@ void ATAPlayerController::OnShortcutsHelp()
 	}
 	if (ShortcutsOverlay) { ShortcutsOverlay->Toggle(); }
 }
+
+void ATAPlayerController::OnFpsShortcut() { UTAFpsOverlayWidget::Toggle(this); }
 
 void ATAPlayerController::OnEscapeShortcut()
 {

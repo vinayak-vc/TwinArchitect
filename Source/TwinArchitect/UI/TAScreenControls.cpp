@@ -113,6 +113,7 @@ void UTAIfcPreviewView::MakeRay(const FVector2D& Pixel, FVector& OutOrigin, FVec
 int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
+	if (bFillSize) { const FVector2f S = AllottedGeometry.GetLocalSize(); if (S.X > 40.f && S.Y > 40.f) { ChartWidth = S.X; ChartHeight = S.Y; } }
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
 	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.07f, 0.09f, 0.14f, 1.f));
 	++Layer;
@@ -324,6 +325,7 @@ FReply UTAGraphView::NativeOnMouseButtonDown(const FGeometry& G, const FPointerE
 int32 UTAGraphView::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
+	if (bFillSize) { const FVector2f S = AllottedGeometry.GetLocalSize(); if (S.X > 40.f && S.Y > 40.f) { ChartWidth = S.X; ChartHeight = S.Y; } }
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
 	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.07f, 0.09f, 0.14f, 1.f));
 	++Layer;

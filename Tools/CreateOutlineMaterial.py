@@ -30,14 +30,17 @@ def build():
     mat.set_editor_property("blendable_location", loc)
     mel.delete_all_material_expressions(mat)
 
-    uv = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
+    # The scene textures must be sampled with VIEWPORT UVs (the ScreenPosition node), not the plain texture coordinate: with an upscaler (TSR, DLSS)
+    # or a buffer larger than the view the plain coordinate also reads the unused part of the buffer, which drew a stone-like frame around the picture.
+    uv = mel.create_material_expression(mat, unreal.MaterialExpressionScreenPosition, -1400, 0)
+    UV_OUT = "ViewportUV"  # the node's first output
 
     def stencil_at(du, dv, y):
         off = mel.create_material_expression(mat, unreal.MaterialExpressionConstant2Vector, -1400, y)
         off.set_editor_property("r", du)
         off.set_editor_property("g", dv)
         add = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -1200, y)
-        mel.connect_material_expressions(uv, "", add, "A")
+        mel.connect_material_expressions(uv, UV_OUT, add, "A")
         mel.connect_material_expressions(off, "", add, "B")
         st = mel.create_material_expression(mat, unreal.MaterialExpressionSceneTexture, -1000, y)
         st.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_CUSTOM_STENCIL)
@@ -87,7 +90,7 @@ def build():
 
     scene = mel.create_material_expression(mat, unreal.MaterialExpressionSceneTexture, -300, 300)
     scene.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
-    mel.connect_material_expressions(uv, "", scene, "UVs")
+    mel.connect_material_expressions(uv, UV_OUT, scene, "UVs")
     final = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 100, 0)
     mel.connect_material_expressions(scene, "Color", final, "A")
     mel.connect_material_expressions(pick, "", final, "B")

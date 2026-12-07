@@ -724,3 +724,11 @@ What to look at, because only PIE shows it:
 
 - (round 2b) The glow lines are built hidden during the first shots (no mesh-build hitch when their shot arrives); the water and drainage networks fade in on their own. Building names are off while a showcase plays (they update 5 times a second, jerky on a moving camera) and return to your own setting when it ends; a shot can use the action names on|off.
 - Mapper 3D preview: boxes smaller than a pixel or off screen are skipped before sorting, so a slow orbit of the 14,000-element hospital stays smooth.
+
+## 43. Round 3 (2026-12-07, after the owner's PIE of round 2)
+
+- Stone frame: found by screenshot A/B runs (ta.shot with -TAExec): it came from the hover/selection OUTLINE post-process material, which reads the custom-depth stencil that the project never enabled (garbage buffer). The material is no longer added to the post-process volume, so the frame is gone. Side effect: the hover/selection outline on components is off until the stencil is set up properly (r.CustomDepth=3 gave a black screen with DLSS).
+- Tower on the sea: the demo project is saved with the tower of the previous run; the showcase reset (start and end) now clears any tower. The shot-3 camera and site 25.3078, 51.5174 are on land (checked against Esri imagery: all 576 demo components are on land).
+- IFC 3D preview and the Relationships graph now fill the whole card and follow its real size, so the model sits in the middle of the card.
+- FPS counter: F10 or ta.fps (also automatic while a showcase plays): fps, frame ms, 1% low, worst frame, DLSS state.
+- Test helpers: ta.shot <name> saves the 3D picture to Saved/QA; -TAExec="@40|ta.shot a|ta.ppv|quit" runs console commands unattended in a -game run; ta.ppv lists post-process volumes.
