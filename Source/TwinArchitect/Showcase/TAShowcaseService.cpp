@@ -20,6 +20,7 @@
 #include "Engine/Engine.h"
 #include "Demo/TADemoPreset.h"
 #include "Misc/Paths.h"
+#include "Components/TAComponentService.h"
 #include "Showcase/TAGlowNetworkActor.h"
 #include "Showcase/TAShowcase.h"
 #include "Twin/TABuildingIntelService.h"
@@ -240,6 +241,7 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	// No collision is cooked for the streamed map tiles while a showcase flies (nothing is picked in a cinematic): one of the biggest per-tile costs.
 	if (UTAGeoSubsystem* GeoSub = World->GetSubsystem<UTAGeoSubsystem>()) { bCollidersWere = GeoSub->SetMeshColliders(false); bCollidersChanged = true; }
 	ThreadSamples.Reset();
+	if (UTAComponentService* Comps = World->GetSubsystem<UTAComponentService>()) { Comps->SetElevationReconcileSuspended(true); } // no 200 ms re-place of every component while the camera flies
 	if (APlayerController* FpsPC = World->GetFirstPlayerController()) { bFpsWasOn = UTAFpsOverlayWidget::IsOn(); UTAFpsOverlayWidget::Set(FpsPC, true); } // the counter is in every recording
 	if (UTABuildingNamesService* N = World->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(false, false); } // clean cinematic picture; a shot can turn them back on
 	if (!Dir->PlayScript(Script, &Error))
@@ -281,8 +283,17 @@ void UTAShowcaseService::PlayWhenReady(const FString& IdOrPath)
 	FTSTicker::GetCoreTicker().RemoveTicker(PendingHandle);
 	PendingHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
+		// Once the map is ready wait for the first load work (placing the components, the first tiles) to settle: that is where the 1.3 s hitch was.
+		const UWorld* W = GetWorld();
+		const UTAGeoSubsystem* GeoSub = W ? W->GetSubsystem<UTAGeoSubsystem>() : nullptr;
+		if (GeoSub && GeoSub->IsMapReady())
+		{
+			if (PendingReadySince <= 0.0) { PendingReadySince = FPlatformTime::Seconds(); }
+			if (FPlatformTime::Seconds() - PendingReadySince < 4.0) { return true; }
+		}
+		else { PendingReadySince = 0.0; }
 		FString Error;
-		if (Play(PendingId, &Error)) { return false; }
+		if (Play(PendingId, &Error)) { PendingReadySince = 0.0; return false; }
 		const bool bWaiting = Error.Contains(TEXT("not ready")) || Error.Contains(TEXT("no camera director"));
 		if (bWaiting && ++PendingTries < (bAutoRun ? 1200 : 120)) { return true; } // try again in half a second: a minute (ten when measuring)
 		if (UWorld* World = GetWorld())
@@ -333,6 +344,7 @@ void UTAShowcaseService::HandleStopped()
 		FString Why;
 		if (!Execute(A, &Why)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s end: \"%s\" failed: %s"), *CurrentId, *A.Do, *Why); }
 	}
+	if (UWorld* RW = GetWorld()) { if (UTAComponentService* Comps = RW->GetSubsystem<UTAComponentService>()) { Comps->SetElevationReconcileSuspended(false); } }
 	if (bCollidersChanged)
 	{
 		if (UWorld* CW = GetWorld()) { if (UTAGeoSubsystem* GeoSub = CW->GetSubsystem<UTAGeoSubsystem>()) { GeoSub->SetMeshColliders(bCollidersWere); } }

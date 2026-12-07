@@ -139,6 +139,16 @@ private:
 	/** The elevation service's revision (0 without one): cached ground heights are valid for one revision only. */
 	uint32 GetElevationRevision() const;
 	void HandleElevationChanged();
+public:
+	/** While suspended, elevation updates do not re-place the components (each re-place costs ~200 ms with 576 components: a hitch every time new terrain arrived during a flight). Resuming re-places once if anything changed. */
+	void SetElevationReconcileSuspended(bool bSuspended);
+private:
+	bool bElevationSuspended = false;
+	bool bElevationPending = false;
+	void ScheduleElevationCatchUp();
+	FTimerHandle ElevationCatchUpHandle;
+	double LastElevationReconcile = 0.0;
+
 	/** Tells the map where the user's buildings stand, so the city's own buildings under them can be hidden. */
 	void PublishBuildingFootprints() const;
 	static bool IsSupportedType(ETAComponentType Type);

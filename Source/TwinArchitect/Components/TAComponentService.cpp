@@ -304,8 +304,40 @@ uint32 UTAComponentService::GetElevationRevision() const
 
 void UTAComponentService::HandleElevationChanged()
 {
-	// Cached placements and ground heights carry the revision they were made with, so this re-places what moved.
+	// Cached placements and ground heights carry the revision they were made with, so this re-places what moved. It is a heavy pass (a line
+	// trace per component), so it is held back while suspended (cinematics) and at most one runs every 3 seconds.
+	const double Now = FPlatformTime::Seconds();
+	const bool bRunning = GetWorld() && GetWorld()->IsGameWorld(); // the debounce is for a running game (tests change the terrain twice in a row and expect two re-places)
+	if (bElevationSuspended || (bRunning && Now - LastElevationReconcile < 3.0))
+	{
+		bElevationPending = true;
+		if (!bElevationSuspended) { ScheduleElevationCatchUp(); }
+		return;
+	}
+	LastElevationReconcile = Now;
+	bElevationPending = false;
 	Reconcile(false);
+}
+
+void UTAComponentService::ScheduleElevationCatchUp()
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetTimerManager().IsTimerActive(ElevationCatchUpHandle)) { return; }
+	World->GetTimerManager().SetTimer(ElevationCatchUpHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (bElevationPending && !bElevationSuspended) { HandleElevationChanged(); }
+	}), 3.1f, false);
+}
+
+void UTAComponentService::SetElevationReconcileSuspended(bool bSuspended)
+{
+	bElevationSuspended = bSuspended;
+	if (!bSuspended && bElevationPending)
+	{
+		bElevationPending = false;
+		LastElevationReconcile = FPlatformTime::Seconds();
+		Reconcile(false);
+	}
 }
 
 bool UTAComponentService::TraceGroundZ(const FVector& Reference, const TArray<const AActor*>& Ignore, double& OutZ) const

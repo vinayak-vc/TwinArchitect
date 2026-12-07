@@ -93,6 +93,7 @@ private:
 	FString CurrentId;
 	FString PendingId;
 	int32 PendingTries = 0;
+	double PendingReadySince = 0.0;
 	FTSTicker::FDelegateHandle PendingHandle;
 	TArray<FTACineAction> EndActions;
 	TArray<TArray<FTACineAction>> ShotActions;

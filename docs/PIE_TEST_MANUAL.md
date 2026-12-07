@@ -740,3 +740,8 @@ What to look at, because only PIE shows it:
 - The buildings and roads in the sea (screenshot 5) were the demo project's OLD layout: Saved/Projects held a copy installed by an early build (724 components); the installer never replaced it. Layout version is now 2: an install with an older version is replaced by the bundled project (marker file DohaDemo.layout), and showcases always open the pristine bundled demo (autosave dropped).
 - New console switch for finding what costs frames, with the F10 counter on: ta.hide buildings | components | clouds | fog | sky | roads [on|off] (on = hidden). Try each during a showcase and note the fps change.
 - Not done: a 500 m load radius for the Esri 3D buildings (the SDK has no distance setting; an extent circle would reload the map as the camera moves).
+
+## 45. Round 3d (2026-12-07, owner log 3: avg 70.4 fps, GPU 7-8 ms, game 11-17 ms, 1% low 4.9 fps)
+- The average is fine; the stutter is a hitch of 180-260 ms in every shot. Cause: every time new terrain arrived during a flight, the elevation service fired and the component service re-placed all 576 components (a line trace each). Now: suspended while a showcase plays (one catch-up re-place when it ends) and, in a running game, at most one every 3 s.
+- The 1.3 s hitch at the start of shot 0 was the first load work (placing components, first tiles): the showcase now waits 4 s after the map is ready before it starts.
+- Remote desktop (RDC) adds its own lag and caps what you see: judge smoothness by the F10 counter and the Showcase perf block, and if possible record on the machine itself.
