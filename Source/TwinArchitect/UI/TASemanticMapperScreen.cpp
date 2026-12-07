@@ -208,7 +208,7 @@ void UTASemanticMapperScreen::ActionSaveMetadata()
 
 void UTASemanticMapperScreen::ActionIsolate(int32 Category) { if (Viewer.IsValid()) { Viewer->Isolate(Category); Refresh(); } }
 void UTASemanticMapperScreen::ActionShowAll() { if (Viewer.IsValid()) { Viewer->ShowAll(); Refresh(); } }
-void UTASemanticMapperScreen::ActionFit() { if (Viewer.IsValid()) { Viewer->Fit(); Refresh(); } }
+void UTASemanticMapperScreen::ActionFit() { if (Viewer.IsValid()) { Viewer->Fit(50.0, 900.0 / 560.0); Refresh(); } }
 
 void UTASemanticMapperScreen::ActionPlaceInTwin()
 {

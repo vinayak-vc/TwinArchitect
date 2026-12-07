@@ -65,6 +65,7 @@ UTAIfcPreviewView::UTAIfcPreviewView()
 {
 	ChartWidth = 560.f;
 	ChartHeight = 380.f;
+	SetVisibility(ESlateVisibility::Visible); // receives the drag, wheel and click
 }
 
 void UTAIfcPreviewView::Basis(FVector& Pos, FVector& Fwd, FVector& Right, FVector& Up) const
@@ -72,7 +73,8 @@ void UTAIfcPreviewView::Basis(FVector& Pos, FVector& Fwd, FVector& Right, FVecto
 	Pos = Viewer->GetCameraPosition();
 	const FTAIfcViewerState::FTransformPanel P = Viewer->GetTransformPanel();
 	const FTAIfcModel* M = Viewer->GetModel();
-	const FVector Target = (M && M->Bounds.IsValid ? M->Bounds.GetCenter() * P.Scale : FVector::ZeroVector) + P.Location;
+	const FVector Target = Viewer->GetTarget();
+	(void)M; (void)P;
 	Fwd = (Target - Pos).GetSafeNormal();
 	Right = FVector::CrossProduct(Fwd, FVector(0, 0, 1)).GetSafeNormal();
 	if (Right.IsNearlyZero()) { Right = FVector(1, 0, 0); }
@@ -155,9 +157,11 @@ int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 
 FReply UTAIfcPreviewView::NativeOnMouseButtonDown(const FGeometry& G, const FPointerEvent& E)
 {
-	if (E.GetEffectingButton() == EKeys::LeftMouseButton && Viewer.IsValid())
+	const FKey Button = E.GetEffectingButton();
+	if ((Button == EKeys::LeftMouseButton || Button == EKeys::RightMouseButton || Button == EKeys::MiddleMouseButton) && Viewer.IsValid())
 	{
 		bDragging = true; bMoved = false;
+		bPanning = Button != EKeys::LeftMouseButton || E.IsShiftDown();
 		DownMouse = LastMouse = LocalMouse(G, E);
 		return FReply::Handled().CaptureMouse(TakeWidget());
 	}
@@ -173,7 +177,15 @@ FReply UTAIfcPreviewView::NativeOnMouseMove(const FGeometry& G, const FPointerEv
 		if ((Now - DownMouse).Size() > 3.0) { bMoved = true; }
 		if (bMoved)
 		{
-			Viewer->Orbit(-D.X * 0.4, D.Y * 0.4);
+			if (bPanning)
+			{
+				const double F = ChartHeight * 0.5 / FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5));
+				Viewer->Pan(-D.X / F, D.Y / F);
+			}
+			else
+			{
+				Viewer->Orbit(-D.X * 0.4, D.Y * 0.4);
+			}
 			if (OnViewChanged) { OnViewChanged(); }
 		}
 		LastMouse = Now;
@@ -184,10 +196,11 @@ FReply UTAIfcPreviewView::NativeOnMouseMove(const FGeometry& G, const FPointerEv
 
 FReply UTAIfcPreviewView::NativeOnMouseButtonUp(const FGeometry& G, const FPointerEvent& E)
 {
-	if (bDragging && E.GetEffectingButton() == EKeys::LeftMouseButton)
+	const FKey Button = E.GetEffectingButton();
+	if (bDragging && (Button == EKeys::LeftMouseButton || Button == EKeys::RightMouseButton || Button == EKeys::MiddleMouseButton))
 	{
 		bDragging = false;
-		if (!bMoved && Viewer.IsValid())
+		if (!bMoved && !bPanning && Viewer.IsValid())
 		{
 			FVector O, D;
 			MakeRay(LocalMouse(G, E), O, D);
@@ -215,27 +228,61 @@ FReply UTAIfcPreviewView::NativeOnMouseWheel(const FGeometry& G, const FPointerE
 // Graph view
 // ---------------------------------------------------------------------------------------------------------------------
 
+UTAGraphView::UTAGraphView()
+{
+	// A UserWidget is SelfHitTestInvisible by default, so it would never receive the click on a node.
+	SetVisibility(ESlateVisibility::Visible);
+}
+
 void UTAGraphView::SetGraph(const TSharedPtr<FTARelationshipGraph>& InGraph, int32 InFocusNode, int32 InSelectedEdge)
 {
 	Graph = InGraph;
 	FocusNode = InFocusNode;
 	SelectedEdge = InSelectedEdge;
+	// Fit and centre: the picture is scaled to the layout's real bounds, not the fixed +-Extent box.
+	GraphMin = FVector2D(-Extent, -Extent); GraphMax = FVector2D(Extent, Extent);
+	if (Graph.IsValid() && Graph->GetNodes().Num() > 0)
+	{
+		GraphMin = GraphMax = Graph->GetNodes()[0].Pos;
+		for (const FTAGraphNode& N : Graph->GetNodes()) { GraphMin.X = FMath::Min(GraphMin.X, N.Pos.X); GraphMin.Y = FMath::Min(GraphMin.Y, N.Pos.Y); GraphMax.X = FMath::Max(GraphMax.X, N.Pos.X); GraphMax.Y = FMath::Max(GraphMax.Y, N.Pos.Y); }
+	}
+}
+
+FString UTAGraphView::NodeText(const FString& Label)
+{
+	return Label.Len() > 26 ? Label.Left(25) + TEXT("...") : Label;
 }
 
 FVector2D UTAGraphView::ToPixel(const FVector2D& P) const
 {
-	const double Pad = 50.0;
-	return FVector2D(Pad + (P.X + Extent) / (2.0 * Extent) * (ChartWidth - 2 * Pad), Pad * 0.6 + (P.Y + Extent) / (2.0 * Extent) * (ChartHeight - 1.2 * Pad));
+	const double PadX = 110.0, PadY = 36.0; // room for the label pills at the edges
+	const double W = FMath::Max(1.0, GraphMax.X - GraphMin.X), H = FMath::Max(1.0, GraphMax.Y - GraphMin.Y);
+	// one scale for both axes keeps the shape; the picture is centred in the canvas
+	const double S = FMath::Min((ChartWidth - 2 * PadX) / W, (ChartHeight - 2 * PadY) / H);
+	const FVector2D Centre = (GraphMin + GraphMax) * 0.5;
+	return FVector2D(ChartWidth * 0.5 + (P.X - Centre.X) * S, ChartHeight * 0.5 + (P.Y - Centre.Y) * S);
+}
+
+FBox2D UTAGraphView::GetNodeRect(int32 NodeIndex) const
+{
+	if (!Graph.IsValid() || !Graph->GetNodes().IsValidIndex(NodeIndex)) { return FBox2D(ForceInit); }
+	const FTAGraphNode& N = Graph->GetNodes()[NodeIndex];
+	const FVector2D P = ToPixel(N.Pos);
+	const double W = NodeText(N.Label).Len() * 6.8 + 18.0, H = 24.0;
+	return FBox2D(P - FVector2D(W * 0.5, H * 0.5), P + FVector2D(W * 0.5, H * 0.5));
 }
 
 int32 UTAGraphView::HitNode(const FVector2D& Pixel) const
 {
 	if (!Graph.IsValid()) { return INDEX_NONE; }
+	// the whole pill is the target (a little larger), the nearest centre wins where pills overlap
 	int32 Best = INDEX_NONE;
-	double BestD = 18.0;
+	double BestD = TNumericLimits<double>::Max();
 	for (int32 I = 0; I < Graph->GetNodes().Num(); ++I)
 	{
-		const double D = FVector2D::Distance(ToPixel(Graph->GetNodes()[I].Pos), Pixel);
+		const FBox2D R = GetNodeRect(I).ExpandBy(4.0);
+		if (!R.IsInside(Pixel)) { continue; }
+		const double D = FVector2D::Distance(R.GetCenter(), Pixel);
 		if (D < BestD) { BestD = D; Best = I; }
 	}
 	return Best;
@@ -276,7 +323,7 @@ int32 UTAGraphView::NativePaint(const FPaintArgs& Args, const FGeometry& Allotte
 {
 	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
-	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.97f, 0.98f, 0.99f, 1.f));
+	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.07f, 0.09f, 0.14f, 1.f));
 	++Layer;
 	if (!Graph.IsValid()) { return Layer; }
 	TSet<int32> Focus;
@@ -292,7 +339,7 @@ int32 UTAGraphView::NativePaint(const FPaintArgs& Args, const FGeometry& Allotte
 		if (!bDim)
 		{
 			const FVector2D Mid = (A + B) * 0.5;
-			FSlateDrawElement::MakeText(OutDrawElements, Layer + 1, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(Mid))), E.Type.ToString().Replace(TEXT("_"), TEXT(" ")), Font, ESlateDrawEffect::None, FLinearColor(0.35f, 0.4f, 0.48f, 1.f));
+			FSlateDrawElement::MakeText(OutDrawElements, Layer + 1, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(Mid))), E.Type.ToString().Replace(TEXT("_"), TEXT(" ")), Font, ESlateDrawEffect::None, FLinearColor(0.68f, 0.74f, 0.84f, 1.f));
 		}
 	}
 	for (int32 I = 0; I < Graph->GetNodes().Num(); ++I)
@@ -304,8 +351,10 @@ int32 UTAGraphView::NativePaint(const FPaintArgs& Args, const FGeometry& Allotte
 			: N.Kind == ETASemanticKind::Agency ? FLinearColor(0.9f, 0.55f, 0.15f) : FLinearColor(0.4f, 0.47f, 0.58f);
 		if (I == FocusNode) { C = FLinearColor(0.1f, 0.12f, 0.2f); }
 		C.A = bDim ? 0.2f : 1.f;
-		FSlateDrawElement::MakeBox(OutDrawElements, Layer + 2, AllottedGeometry.ToPaintGeometry(FVector2f(14.f, 14.f), FSlateLayoutTransform(FVector2f(P - FVector2D(7, 7)))), White, ESlateDrawEffect::None, C);
-		FSlateDrawElement::MakeText(OutDrawElements, Layer + 3, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(P + FVector2D(10, -6)))), N.Label, Font, ESlateDrawEffect::None, FLinearColor(0.12f, 0.16f, 0.27f, bDim ? 0.25f : 1.f));
+		const FBox2D Pill = GetNodeRect(I);
+		FSlateDrawElement::MakeBox(OutDrawElements, Layer + 2, AllottedGeometry.ToPaintGeometry(FVector2f(Pill.GetSize()), FSlateLayoutTransform(FVector2f(Pill.Min))), White, ESlateDrawEffect::None, C);
+		FSlateDrawElement::MakeText(OutDrawElements, Layer + 3, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(Pill.Min + FVector2D(9, 4)))), NodeText(N.Label), Font, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, bDim ? 0.3f : 1.f));
+		(void)P;
 	}
 	return Layer + 4;
 }

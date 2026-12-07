@@ -373,6 +373,31 @@ void FTAIfcViewerState::SetModel(const TSharedPtr<const FTAIfcModel>& InModel)
 	IsolatedCategory = INDEX_NONE;
 	Selected = INDEX_NONE;
 	Location = FVector::ZeroVector; Rotation = FVector::ZeroVector; Scale = FVector::OneVector;
+	PanOffset = FVector::ZeroVector;
+
+	// A robust centre: the middle of the 2%..98% range of the element centres per axis, so a few far-off elements (a road, a fence, a
+	// stray marker) do not drag the orbit centre away from the building. Small models just use their bounds.
+	FocusCenter = FVector::ZeroVector; FocusRadius = 25.0;
+	if (Model.IsValid() && Model->Bounds.IsValid)
+	{
+		FBox Box = Model->Bounds;
+		TArray<double> Xs, Ys, Zs;
+		Xs.Reserve(Model->Elements.Num()); Ys.Reserve(Model->Elements.Num()); Zs.Reserve(Model->Elements.Num());
+		for (const FTAIfcElement& El : Model->Elements)
+		{
+			if (El.IndexCount <= 0) { continue; }
+			const FVector C = El.Bounds.GetCenter();
+			Xs.Add(C.X); Ys.Add(C.Y); Zs.Add(C.Z);
+		}
+		if (Xs.Num() >= 50)
+		{
+			Xs.Sort(); Ys.Sort(); Zs.Sort();
+			const int32 Lo = FMath::FloorToInt(Xs.Num() * 0.02), Hi = FMath::Min(Xs.Num() - 1, FMath::CeilToInt(Xs.Num() * 0.98));
+			Box = FBox(FVector(Xs[Lo], Ys[Lo], Zs[Lo]), FVector(Xs[Hi], Ys[Hi], Zs[Hi]));
+		}
+		FocusCenter = Box.GetCenter();
+		FocusRadius = FMath::Max(0.5, Box.GetSize().Size() * 0.5);
+	}
 	Fit();
 }
 
@@ -427,16 +452,33 @@ void FTAIfcViewerState::Zoom(double Factor)
 
 void FTAIfcViewerState::Fit(double VFov, double Aspect)
 {
+	PanOffset = FVector::ZeroVector; // Fit also re-centres
 	if (!Model.IsValid() || !Model->Bounds.IsValid) { Distance = 50.0; return; }
-	const double Radius = FMath::Max(0.5, Model->Bounds.GetSize().Size() * 0.5 * FMath::Max(Scale.X, FMath::Max(Scale.Y, Scale.Z)));
+	const double Radius = FMath::Max(0.5, FocusRadius * FMath::Max(Scale.X, FMath::Max(Scale.Y, Scale.Z)));
 	const double V = FMath::DegreesToRadians(FMath::Clamp(VFov, 10.0, 120.0));
 	const double H = 2.0 * FMath::Atan(FMath::Tan(V * 0.5) * FMath::Max(0.2, Aspect));
 	Distance = Radius / FMath::Sin(FMath::Min(V, H) * 0.5) * 1.1;
 }
 
+FVector FTAIfcViewerState::GetTarget() const
+{
+	return (Model.IsValid() && Model->Bounds.IsValid ? FocusCenter * Scale : FVector::ZeroVector) + Location + PanOffset;
+}
+
+void FTAIfcViewerState::Pan(double RightFraction, double UpFraction)
+{
+	if (!FMath::IsFinite(RightFraction) || !FMath::IsFinite(UpFraction)) { return; }
+	const double Y = FMath::DegreesToRadians(YawDeg), P = FMath::DegreesToRadians(PitchDeg);
+	const FVector Fwd = -FVector(FMath::Cos(P) * FMath::Cos(Y), FMath::Cos(P) * FMath::Sin(Y), FMath::Sin(P));
+	FVector Right = FVector::CrossProduct(Fwd, FVector(0, 0, 1)).GetSafeNormal();
+	if (Right.IsNearlyZero()) { Right = FVector(1, 0, 0); }
+	const FVector Up = FVector::CrossProduct(Right, Fwd).GetSafeNormal();
+	PanOffset += (Right * RightFraction + Up * UpFraction) * Distance;
+}
+
 FVector FTAIfcViewerState::GetCameraPosition() const
 {
-	const FVector Target = (Model.IsValid() && Model->Bounds.IsValid ? Model->Bounds.GetCenter() * Scale : FVector::ZeroVector) + Location;
+	const FVector Target = GetTarget();
 	const double Y = FMath::DegreesToRadians(YawDeg), P = FMath::DegreesToRadians(PitchDeg);
 	return Target + Distance * FVector(FMath::Cos(P) * FMath::Cos(Y), FMath::Cos(P) * FMath::Sin(Y), FMath::Sin(P));
 }

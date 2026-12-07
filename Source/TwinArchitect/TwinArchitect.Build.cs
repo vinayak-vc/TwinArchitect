@@ -7,6 +7,9 @@ public class TwinArchitect : ModuleRules
 	public TwinArchitect(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Every file is compiled on its own. With git, adaptive unity combines the committed files and their file-local helpers
+		// (anonymous-namespace names like MetresPerDegree or ChipOn) collide.
+		bUseUnity = false;
 		// UTAArcGISCameraComponent catches Esri::Unreal::ArcGISException thrown by the ArcGIS plugin.
 		bEnableExceptions = true;
 

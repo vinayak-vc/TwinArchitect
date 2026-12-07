@@ -21,7 +21,8 @@ bool FTAAttributionDynamicTest::RunTest(const FString& Parameters)
 	Layers.bBuildings3D = true;
 	const FString WithBuildings = UTAAttributionService::BuildAttributionText(Layers);
 	TestTrue(TEXT("WithBuildings contains OSM"), WithBuildings.Contains(TEXT("OpenStreetMap")));
-	TestEqual(TEXT("Powered by Esri"), UTAAttributionService::GetPoweredByEsriText(), FString(TEXT("Powered by Esri")));
+	// The owner rebranded the footer text (2026-12-07): "Powered by ViitorX".
+	TestEqual(TEXT("Powered by text"), UTAAttributionService::GetPoweredByEsriText(), FString(TEXT("Powered by ViitorX")));
 
 	UWorld* World = FAutomationEditorCommonUtils::CreateNewMap();
 	if (TestNotNull(TEXT("World created"), World))

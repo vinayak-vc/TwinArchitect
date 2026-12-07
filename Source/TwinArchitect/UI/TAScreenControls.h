@@ -52,7 +52,7 @@ private:
 /**
  * The IFC viewer area of the Semantic Mapper's 3D Model tab. It draws the model's elements as shaded boxes (their bounds) in their
  * category colour, ghosted / hidden categories as the viewer state says, from the orbit camera of FTAIfcViewerState. Drag = orbit,
- * wheel = zoom, a click selects the element under the cursor. This is a PREVIEW (boxes, not the real triangles): the mesh actor that draws
+ * right / middle drag (or Shift + drag) = pan, wheel = zoom, a click selects the element under the cursor. This is a PREVIEW (boxes, not the real triangles): the mesh actor that draws
  * the true geometry is a separate piece of work.
  */
 UCLASS()
@@ -87,6 +87,7 @@ private:
 	int32 Highlight = INDEX_NONE;
 	bool bDragging = false;
 	bool bMoved = false;
+	bool bPanning = false; // right / middle button (or Shift + left): move the view instead of orbiting
 	FVector2D LastMouse = FVector2D::ZeroVector;
 	FVector2D DownMouse = FVector2D::ZeroVector;
 	mutable int32 BoxesDrawn = 0;
@@ -100,11 +101,16 @@ class TWINARCHITECT_API UTAGraphView : public UTAPaintedChart
 	GENERATED_BODY()
 
 public:
+	UTAGraphView();
 	void SetGraph(const TSharedPtr<FTARelationshipGraph>& InGraph, int32 InFocusNode, int32 InSelectedEdge);
 	/** Graph coordinates (box of +-Extent) to chart-local pixels. */
 	FVector2D ToPixel(const FVector2D& GraphPos) const;
 	int32 HitNode(const FVector2D& Pixel) const;
 	int32 HitEdge(const FVector2D& Pixel) const;
+	/** The box a node is drawn in (label pill), in chart-local pixels, centred on its position. */
+	FBox2D GetNodeRect(int32 NodeIndex) const;
+	/** The text shown in a node's pill (long names are cut). */
+	static FString NodeText(const FString& Label);
 
 	TFunction<void(int32 /*Node*/)> OnNodeClicked;
 	TFunction<void(int32 /*Edge*/)> OnEdgeClicked;
@@ -116,6 +122,8 @@ protected:
 
 private:
 	TSharedPtr<FTARelationshipGraph> Graph;
+	FVector2D GraphMin = FVector2D(-Extent, -Extent); // the layout's bounds: the picture is fitted and centred on them
+	FVector2D GraphMax = FVector2D(Extent, Extent);
 	int32 FocusNode = INDEX_NONE;
 	int32 SelectedEdge = INDEX_NONE;
 };

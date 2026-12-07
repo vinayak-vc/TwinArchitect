@@ -183,8 +183,15 @@ public:
 	void Orbit(double DeltaYawDeg, double DeltaPitchDeg);
 	void Zoom(double Factor);
 	/** "Fit": a distance at which the whole model is in view with this vertical field of view and aspect ratio. */
-	void Fit(double VerticalFovDeg = 50.0, double Aspect = 16.0 / 9.0);
+	void Fit(double VerticalFovDeg = 50.0, double Aspect = 900.0 / 560.0);
 	FVector GetCameraPosition() const;
+	/** The point the camera looks at and orbits: the visual centre of the model (outlier elements ignored) plus the pan offset. */
+	FVector GetTarget() const;
+	/** Moves the look-at point sideways / up in the view plane, as a share of the current distance (drag with the right / middle button). */
+	void Pan(double RightFraction, double UpFraction);
+	/** The robust centre and radius used by Fit and the orbit (model space, metres). */
+	FVector GetFocusCenter() const { return FocusCenter; }
+	double GetFocusRadius() const { return FocusRadius; }
 	double GetDistance() const { return Distance; }
 	double GetYawDeg() const { return YawDeg; }
 	double GetPitchDeg() const { return PitchDeg; }
@@ -214,6 +221,9 @@ private:
 	double YawDeg = 35.0;
 	double PitchDeg = 25.0;
 	double Distance = 50.0;
+	FVector FocusCenter = FVector::ZeroVector;
+	double FocusRadius = 25.0;
+	FVector PanOffset = FVector::ZeroVector;
 	FVector Location = FVector::ZeroVector;
 	FVector Rotation = FVector::ZeroVector;
 	FVector Scale = FVector::OneVector;

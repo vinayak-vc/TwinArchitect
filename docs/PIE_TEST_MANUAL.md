@@ -700,3 +700,9 @@ What to look at, because only PIE shows it:
 - every figure on the info cards and the 22 C of the weather card is illustrative and labelled so; the pipelines are drawn along real roads, not real pipes;
 - Showcase 2 needs the Designer and Mapper screens to open over the map and the IFC import to finish within a shot (8 s);
 - Esc: the cinematic stops and the weather, panels and glow go back.
+
+## 40. Semantic Mapper: 3D view, Relationships, hospital IFC (2026-12-07)
+
+- Load KKH-PSHSC_HospitalTwin_00_Complete.ifc (D:/GISProject/Hospital Twin.../IFC). 3D Model tab: the model must sit in the middle of the picture, and orbit around the building (not drift away). Left drag orbits, right or middle drag (or Shift + left drag) pans, wheel zooms, Fit re-centres, a left click selects an element and shows its details.
+- Relationships tab: the graph fills and centres the canvas on a dark background; nodes are labelled pills. Click any pill to focus it (click again to clear); click a line to inspect it.
+- Automated: TwinArchitect.Hospital.AllFilesRead and TwinArchitect.Hospital.MapperFlow (skip when the files are not on this PC).

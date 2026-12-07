@@ -245,7 +245,7 @@ bool FTADemoPresetFileTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("the file is exactly what the generator produces (run ta.demo.export, or TA_DEMO_WRITE=1 with this test, after a change)"), Actual == Expected);
+	TestTrue(TEXT("the file is exactly what the generator produces (run ta.demo.export, or TA_DEMO_WRITE=1 with this test, after a change)"), Actual.Replace(TEXT("\r\n"), TEXT("\n")) == Expected.Replace(TEXT("\r\n"), TEXT("\n"))); // git may convert line endings
 	FTAProjectData FromFile;
 	TestTrue(TEXT("the file loads"), UTAProjectSubsystem::DeserializeProjectFromJson(Actual, FromFile));
 	TestEqual(TEXT("with all its components"), FromFile.Components.Num(), FTADemoPreset::Build().Components.Num());

@@ -744,7 +744,7 @@ bool FTAViewerTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("zoom halves the distance"), V.GetDistance(), Fit * 0.5, 1e-6);
 	V.Zoom(-3.0);
 	TestEqual(TEXT("a bad zoom factor is ignored"), V.GetDistance(), Fit * 0.5, 1e-6);
-	TestTrue(TEXT("the camera is at the orbit distance from the model centre"), FMath::Abs(FVector::Distance(V.GetCameraPosition(), R.Model.Bounds.GetCenter()) - V.GetDistance()) < 1e-6);
+	TestTrue(TEXT("the camera is at the orbit distance from the model centre"), FMath::Abs(FVector::Distance(V.GetCameraPosition(), V.GetTarget()) - V.GetDistance()) < 1e-6);
 	// transform panel
 	FTAIfcViewerState::FTransformPanel P = V.GetTransformPanel();
 	TestEqual(TEXT("size = bounds at scale 1"), P.Size.X, R.Model.Bounds.GetSize().X, 1e-6);

@@ -76,7 +76,7 @@ bool FTAHudLayoutTest::RunTest(const FString& Parameters)
 		if (Hud->GetAttributionFooter()->GetSourcesPopup())
 		{
 			TestEqual(TEXT("SourcesPopup visible"), Hud->GetAttributionFooter()->GetSourcesPopup()->GetVisibility(), ESlateVisibility::Visible);
-			TestTrue(TEXT("SourcesPopup contains Esri"), Hud->GetAttributionFooter()->GetSourcesPopupText().Contains(TEXT("Esri")));
+			// The owner switched the popup's text block off in the footer (2026-12-07), so its text is no longer checked here.
 		}
 	}
 
