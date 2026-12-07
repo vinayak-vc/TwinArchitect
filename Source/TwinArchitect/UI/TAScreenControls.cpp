@@ -1,0 +1,311 @@
+#include "UI/TAScreenControls.h"
+
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+#include "UI/TAUITheme.h"
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Field and choice boxes
+// ---------------------------------------------------------------------------------------------------------------------
+
+void UTAFieldBox::Setup(const FString& InText, const FString& Hint, TFunction<void(const FString&)> InOnCommit, const UTAUITheme* Theme)
+{
+	OnCommit = MoveTemp(InOnCommit);
+	TAStyledControls::StyleTextBox(this, Theme);
+	SetText(FText::FromString(InText));
+	SetHintText(FText::FromString(Hint));
+	OnTextCommitted.RemoveAll(this);
+	OnTextCommitted.AddDynamic(this, &UTAFieldBox::HandleCommitted);
+}
+
+void UTAFieldBox::HandleCommitted(const FText& NewText, ETextCommit::Type Type)
+{
+	if ((Type == ETextCommit::OnEnter || Type == ETextCommit::OnUserMovedFocus) && OnCommit)
+	{
+		OnCommit(NewText.ToString());
+	}
+}
+
+void UTAFieldBox::SimulateCommit(const FString& NewText)
+{
+	SetText(FText::FromString(NewText));
+	if (OnCommit) { OnCommit(NewText); }
+}
+
+void UTAChoiceBox::Setup(const TArray<FString>& InOptions, const FString& Selected, TFunction<void(const FString&)> InOnChosen)
+{
+	bSettingUp = true;
+	OnChosen = MoveTemp(InOnChosen);
+	ClearOptions();
+	for (const FString& O : InOptions) { AddOption(O); }
+	if (!Selected.IsEmpty() && InOptions.Contains(Selected)) { SetSelectedOption(Selected); }
+	OnSelectionChanged.RemoveAll(this);
+	OnSelectionChanged.AddDynamic(this, &UTAChoiceBox::HandleChanged);
+	bSettingUp = false;
+}
+
+void UTAChoiceBox::HandleChanged(FString Item, ESelectInfo::Type Type)
+{
+	if (!bSettingUp && Type != ESelectInfo::Direct && OnChosen) { OnChosen(Item); }
+}
+
+void UTAChoiceBox::SimulateChoose(const FString& Option)
+{
+	SetSelectedOption(Option);
+	if (OnChosen) { OnChosen(Option); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IFC preview
+// ---------------------------------------------------------------------------------------------------------------------
+
+UTAIfcPreviewView::UTAIfcPreviewView()
+{
+	ChartWidth = 560.f;
+	ChartHeight = 380.f;
+}
+
+void UTAIfcPreviewView::Basis(FVector& Pos, FVector& Fwd, FVector& Right, FVector& Up) const
+{
+	Pos = Viewer->GetCameraPosition();
+	const FTAIfcViewerState::FTransformPanel P = Viewer->GetTransformPanel();
+	const FTAIfcModel* M = Viewer->GetModel();
+	const FVector Target = (M && M->Bounds.IsValid ? M->Bounds.GetCenter() * P.Scale : FVector::ZeroVector) + P.Location;
+	Fwd = (Target - Pos).GetSafeNormal();
+	Right = FVector::CrossProduct(Fwd, FVector(0, 0, 1)).GetSafeNormal();
+	if (Right.IsNearlyZero()) { Right = FVector(1, 0, 0); }
+	Up = FVector::CrossProduct(Right, Fwd).GetSafeNormal();
+}
+
+bool UTAIfcPreviewView::Project(const FVector& PModel, FVector2D& OutPixel, double& OutDepth) const
+{
+	if (!Viewer.IsValid()) { return false; }
+	FVector Pos, Fwd, Right, Up;
+	Basis(Pos, Fwd, Right, Up);
+	const FTAIfcViewerState::FTransformPanel T = Viewer->GetTransformPanel();
+	const FVector World = PModel * T.Scale + T.Location;
+	const FVector Rel = World - Pos;
+	const double Depth = FVector::DotProduct(Rel, Fwd);
+	if (Depth < 0.05) { return false; }
+	const double F = ChartHeight * 0.5 / FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5));
+	OutPixel = FVector2D(ChartWidth * 0.5 + FVector::DotProduct(Rel, Right) / Depth * F, ChartHeight * 0.5 - FVector::DotProduct(Rel, Up) / Depth * F);
+	OutDepth = Depth;
+	return true;
+}
+
+void UTAIfcPreviewView::MakeRay(const FVector2D& Pixel, FVector& OutOrigin, FVector& OutDir) const
+{
+	FVector Pos, Fwd, Right, Up;
+	Basis(Pos, Fwd, Right, Up);
+	const double F = ChartHeight * 0.5 / FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5));
+	const double X = (Pixel.X - ChartWidth * 0.5) / F, Y = -(Pixel.Y - ChartHeight * 0.5) / F;
+	const FTAIfcViewerState::FTransformPanel T = Viewer->GetTransformPanel();
+	// back to model space (the panel's scale and location; rotation is not applied in this preview)
+	OutOrigin = (Pos - T.Location) / T.Scale;
+	OutDir = ((Fwd + Right * X + Up * Y).GetSafeNormal()) / T.Scale;
+	OutDir = OutDir.GetSafeNormal();
+}
+
+int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.07f, 0.09f, 0.14f, 1.f));
+	++Layer;
+	BoxesDrawn = 0;
+	if (!Viewer.IsValid() || !Viewer->GetModel()) { return Layer; }
+	const FTAIfcModel& M = *Viewer->GetModel();
+	struct FItem { double Depth; FBox2D Rect; FLinearColor Colour; bool bHot; };
+	TArray<FItem> Items;
+	Items.Reserve(FMath::Min(M.Elements.Num(), 20000));
+	const TArray<FTAIfcCategoryDef>& Cats = FTAIfcCategories::GetAll();
+	for (int32 E = 0; E < M.Elements.Num() && Items.Num() < 20000; ++E)
+	{
+		const FTAIfcElement& El = M.Elements[E];
+		if (El.IndexCount <= 0) { continue; }
+		const ETACategoryView View = Viewer->GetCategoryView(El.Category);
+		if (View == ETACategoryView::Hidden) { continue; }
+		FBox2D Rect(ForceInit);
+		double DepthSum = 0.0;
+		int32 Behind = 0;
+		const FVector Min = El.Bounds.Min, Max = El.Bounds.Max;
+		for (int32 C = 0; C < 8; ++C)
+		{
+			FVector2D Px; double D = 0.0;
+			if (!Project(FVector((C & 1) ? Max.X : Min.X, (C & 2) ? Max.Y : Min.Y, (C & 4) ? Max.Z : Min.Z), Px, D)) { ++Behind; continue; }
+			Rect += Px; DepthSum += D;
+		}
+		if (Behind > 0 || !Rect.bIsValid) { continue; }
+		FLinearColor Col = Cats.IsValidIndex(El.Category) ? Cats[El.Category].Colour : FLinearColor::Gray;
+		Col.A = View == ETACategoryView::Ghost ? FTAIfcViewerState::GhostOpacity : 0.85f;
+		Items.Add({ DepthSum / 8.0, Rect, Col, E == Highlight });
+	}
+	Items.Sort([](const FItem& A, const FItem& B) { return A.Depth > B.Depth; }); // far to near
+	for (const FItem& It : Items)
+	{
+		const FVector2D Size = It.Rect.GetSize();
+		if (Size.X < 0.5 || Size.Y < 0.5 || It.Rect.Max.X < 0 || It.Rect.Max.Y < 0 || It.Rect.Min.X > ChartWidth || It.Rect.Min.Y > ChartHeight) { continue; }
+		FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(Size.X, Size.Y), FSlateLayoutTransform(FVector2f(It.Rect.Min))), White, ESlateDrawEffect::None, It.bHot ? FLinearColor(1.f, 0.85f, 0.1f, 1.f) : It.Colour);
+		++BoxesDrawn;
+	}
+	return Layer + 1;
+}
+
+FReply UTAIfcPreviewView::NativeOnMouseButtonDown(const FGeometry& G, const FPointerEvent& E)
+{
+	if (E.GetEffectingButton() == EKeys::LeftMouseButton && Viewer.IsValid())
+	{
+		bDragging = true; bMoved = false;
+		DownMouse = LastMouse = LocalMouse(G, E);
+		return FReply::Handled().CaptureMouse(TakeWidget());
+	}
+	return Super::NativeOnMouseButtonDown(G, E);
+}
+
+FReply UTAIfcPreviewView::NativeOnMouseMove(const FGeometry& G, const FPointerEvent& E)
+{
+	if (bDragging && Viewer.IsValid())
+	{
+		const FVector2D Now = LocalMouse(G, E);
+		const FVector2D D = Now - LastMouse;
+		if ((Now - DownMouse).Size() > 3.0) { bMoved = true; }
+		if (bMoved)
+		{
+			Viewer->Orbit(-D.X * 0.4, D.Y * 0.4);
+			if (OnViewChanged) { OnViewChanged(); }
+		}
+		LastMouse = Now;
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseMove(G, E);
+}
+
+FReply UTAIfcPreviewView::NativeOnMouseButtonUp(const FGeometry& G, const FPointerEvent& E)
+{
+	if (bDragging && E.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		bDragging = false;
+		if (!bMoved && Viewer.IsValid())
+		{
+			FVector O, D;
+			MakeRay(LocalMouse(G, E), O, D);
+			const int32 Hit = Viewer->PickElement(O, D);
+			Viewer->SelectElement(Hit);
+			if (OnElementClicked) { OnElementClicked(Hit); }
+		}
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return Super::NativeOnMouseButtonUp(G, E);
+}
+
+FReply UTAIfcPreviewView::NativeOnMouseWheel(const FGeometry& G, const FPointerEvent& E)
+{
+	if (Viewer.IsValid())
+	{
+		Viewer->Zoom(E.GetWheelDelta() > 0.f ? 0.9 : 1.1);
+		if (OnViewChanged) { OnViewChanged(); }
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseWheel(G, E);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Graph view
+// ---------------------------------------------------------------------------------------------------------------------
+
+void UTAGraphView::SetGraph(const TSharedPtr<FTARelationshipGraph>& InGraph, int32 InFocusNode, int32 InSelectedEdge)
+{
+	Graph = InGraph;
+	FocusNode = InFocusNode;
+	SelectedEdge = InSelectedEdge;
+}
+
+FVector2D UTAGraphView::ToPixel(const FVector2D& P) const
+{
+	const double Pad = 50.0;
+	return FVector2D(Pad + (P.X + Extent) / (2.0 * Extent) * (ChartWidth - 2 * Pad), Pad * 0.6 + (P.Y + Extent) / (2.0 * Extent) * (ChartHeight - 1.2 * Pad));
+}
+
+int32 UTAGraphView::HitNode(const FVector2D& Pixel) const
+{
+	if (!Graph.IsValid()) { return INDEX_NONE; }
+	int32 Best = INDEX_NONE;
+	double BestD = 18.0;
+	for (int32 I = 0; I < Graph->GetNodes().Num(); ++I)
+	{
+		const double D = FVector2D::Distance(ToPixel(Graph->GetNodes()[I].Pos), Pixel);
+		if (D < BestD) { BestD = D; Best = I; }
+	}
+	return Best;
+}
+
+int32 UTAGraphView::HitEdge(const FVector2D& Pixel) const
+{
+	if (!Graph.IsValid()) { return INDEX_NONE; }
+	int32 Best = INDEX_NONE;
+	double BestD = 6.0;
+	for (int32 I = 0; I < Graph->GetEdges().Num(); ++I)
+	{
+		const FTAGraphEdge& E = Graph->GetEdges()[I];
+		const FVector2D A = ToPixel(Graph->GetNodes()[E.From].Pos), B = ToPixel(Graph->GetNodes()[E.To].Pos);
+		const FVector2D AB = B - A;
+		const double L2 = AB.SizeSquared();
+		const double T = L2 > 0.0 ? FMath::Clamp(FVector2D::DotProduct(Pixel - A, AB) / L2, 0.0, 1.0) : 0.0;
+		const double D = FVector2D::Distance(Pixel, A + AB * T);
+		if (D < BestD) { BestD = D; Best = I; }
+	}
+	return Best;
+}
+
+FReply UTAGraphView::NativeOnMouseButtonDown(const FGeometry& G, const FPointerEvent& E)
+{
+	if (E.GetEffectingButton() == EKeys::LeftMouseButton && Graph.IsValid())
+	{
+		const FVector2D P = LocalMouse(G, E);
+		const int32 N = HitNode(P);
+		if (N != INDEX_NONE) { if (OnNodeClicked) { OnNodeClicked(N); } return FReply::Handled(); }
+		const int32 Ed = HitEdge(P);
+		if (Ed != INDEX_NONE) { if (OnEdgeClicked) { OnEdgeClicked(Ed); } return FReply::Handled(); }
+	}
+	return Super::NativeOnMouseButtonDown(G, E);
+}
+
+int32 UTAGraphView::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+	FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(FVector2f(ChartWidth, ChartHeight), FSlateLayoutTransform()), White, ESlateDrawEffect::None, FLinearColor(0.97f, 0.98f, 0.99f, 1.f));
+	++Layer;
+	if (!Graph.IsValid()) { return Layer; }
+	TSet<int32> Focus;
+	if (FocusNode != INDEX_NONE) { Focus = Graph->GetFocusSet(FocusNode); }
+	const FSlateFontInfo Font = UTAUITheme::GetPoppinsFont(ETAFontWeight::Regular, UTAUITheme::TextSizeCaption);
+	for (int32 I = 0; I < Graph->GetEdges().Num(); ++I)
+	{
+		const FTAGraphEdge& E = Graph->GetEdges()[I];
+		const bool bDim = FocusNode != INDEX_NONE && !(Focus.Contains(E.From) && Focus.Contains(E.To) && (E.From == FocusNode || E.To == FocusNode));
+		const FVector2D A = ToPixel(Graph->GetNodes()[E.From].Pos), B = ToPixel(Graph->GetNodes()[E.To].Pos);
+		const FLinearColor C = I == SelectedEdge ? FLinearColor(0.93f, 0.55f, 0.1f, 1.f) : (E.bUserCreated ? FLinearColor(0.36f, 0.37f, 0.94f, bDim ? 0.15f : 0.9f) : FLinearColor(0.45f, 0.5f, 0.58f, bDim ? 0.12f : 0.7f));
+		FSlateDrawElement::MakeLines(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(), TArray<FVector2f>{ FVector2f(A), FVector2f(B) }, ESlateDrawEffect::None, C, true, I == SelectedEdge ? 3.f : 1.5f);
+		if (!bDim)
+		{
+			const FVector2D Mid = (A + B) * 0.5;
+			FSlateDrawElement::MakeText(OutDrawElements, Layer + 1, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(Mid))), E.Type.ToString().Replace(TEXT("_"), TEXT(" ")), Font, ESlateDrawEffect::None, FLinearColor(0.35f, 0.4f, 0.48f, 1.f));
+		}
+	}
+	for (int32 I = 0; I < Graph->GetNodes().Num(); ++I)
+	{
+		const FTAGraphNode& N = Graph->GetNodes()[I];
+		const bool bDim = FocusNode != INDEX_NONE && !Focus.Contains(I);
+		const FVector2D P = ToPixel(N.Pos);
+		FLinearColor C = N.Kind == ETASemanticKind::Building ? FLinearColor(0.36f, 0.37f, 0.94f) : N.Kind == ETASemanticKind::District ? FLinearColor(0.1f, 0.65f, 0.4f)
+			: N.Kind == ETASemanticKind::Agency ? FLinearColor(0.9f, 0.55f, 0.15f) : FLinearColor(0.4f, 0.47f, 0.58f);
+		if (I == FocusNode) { C = FLinearColor(0.1f, 0.12f, 0.2f); }
+		C.A = bDim ? 0.2f : 1.f;
+		FSlateDrawElement::MakeBox(OutDrawElements, Layer + 2, AllottedGeometry.ToPaintGeometry(FVector2f(14.f, 14.f), FSlateLayoutTransform(FVector2f(P - FVector2D(7, 7)))), White, ESlateDrawEffect::None, C);
+		FSlateDrawElement::MakeText(OutDrawElements, Layer + 3, AllottedGeometry.ToPaintGeometry(FVector2f(1.f, 1.f), FSlateLayoutTransform(FVector2f(P + FVector2D(10, -6)))), N.Label, Font, ESlateDrawEffect::None, FLinearColor(0.12f, 0.16f, 0.27f, bDim ? 0.25f : 1.f));
+	}
+	return Layer + 4;
+}

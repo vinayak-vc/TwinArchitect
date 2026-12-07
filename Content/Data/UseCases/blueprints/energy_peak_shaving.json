@@ -1,0 +1,66 @@
+{
+  "name": "Energy Peak Shaving",
+  "sector": "Energy & Utilities",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Cut the district's peak load by trimming cooling setpoints inside the peak tariff window.",
+  "blueprintId": "energy_peak_shaving",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "energy_load_mw",
+    "operator": "RisesAbove",
+    "value": 42,
+    "value2": 0.0,
+    "unit": "MW"
+  },
+  "conditions": {
+    "logic": "All",
+    "conditions": [
+      {
+        "sourceId": "peak_window",
+        "operator": "Equals",
+        "value": 1,
+        "value2": 0.0,
+        "unit": ""
+      }
+    ]
+  },
+  "actions": [
+    {
+      "kind": "SendControlCommand",
+      "params": {
+        "target": "Building HVAC group",
+        "command": "SETPOINT +2C"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "NotifyTeam",
+      "params": {
+        "team": "Energy desk"
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Peak reduction",
+      "target": "8",
+      "unit": "%",
+      "measureKey": ""
+    },
+    {
+      "label": "Buildings enrolled",
+      "target": "12",
+      "unit": "",
+      "measureKey": ""
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "energy_load_mw",
+    "peak_window"
+  ],
+  "note": "Thresholds are placeholders: default - tune for your city. Drafted by the app team; owner review pending."
+}

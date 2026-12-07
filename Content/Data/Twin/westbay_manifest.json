@@ -1,0 +1,23 @@
+{
+  "area": "westbay",
+  "bbox": {
+    "south": 25.29,
+    "west": 51.49,
+    "north": 25.345,
+    "east": 51.55
+  },
+  "source": "OpenStreetMap via the Overpass API",
+  "licence": "ODbL 1.0, (c) OpenStreetMap contributors",
+  "fetchedUtc": "2026-12-04T22:45:26Z",
+  "counts": {
+    "buildings": 3037,
+    "roads": 6228,
+    "facilities": 26
+  },
+  "bytes": {
+    "buildings": 1017404,
+    "roads": 2323819,
+    "facilities": 5180
+  },
+  "tool": "Tools/FetchTwinData.py"
+}

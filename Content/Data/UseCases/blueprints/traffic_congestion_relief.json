@@ -1,0 +1,87 @@
+{
+  "name": "Traffic Congestion Relief",
+  "sector": "Transportation",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Keep the main corridor moving: react when speed collapses while an incident or event is active.",
+  "blueprintId": "traffic_congestion_relief",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "traffic_flow_kmh",
+    "operator": "FallsBelow",
+    "value": 20,
+    "value2": 0.0,
+    "unit": "km/h"
+  },
+  "conditions": {
+    "logic": "Any",
+    "conditions": [
+      {
+        "sourceId": "traffic_incident",
+        "operator": "Equals",
+        "value": 1,
+        "value2": 0.0,
+        "unit": ""
+      },
+      {
+        "sourceId": "traffic_volume_vph",
+        "operator": "IsAbove",
+        "value": 3800,
+        "value2": 0.0,
+        "unit": "veh/h"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "kind": "UpdateDashboard",
+      "params": {
+        "status": "{usecase}: corridor speed {value} at {time}"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "SendControlCommand",
+      "params": {
+        "target": "Signal plan C",
+        "command": "EXTEND_GREEN"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "PublicAdvisory",
+      "params": {
+        "text": "Heavy traffic on the corridor in {district}. Allow extra time or use an alternative route."
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Faster clearance",
+      "target": "-20",
+      "unit": "%",
+      "measureKey": ""
+    },
+    {
+      "label": "Corridors covered",
+      "target": "1",
+      "unit": "",
+      "measureKey": ""
+    },
+    {
+      "label": "Sensor uptime",
+      "target": "99.0",
+      "unit": "%",
+      "measureKey": "sensorUptime"
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "traffic_flow_kmh",
+    "traffic_incident",
+    "traffic_volume_vph"
+  ],
+  "note": "Thresholds are placeholders: default - tune for your city. Drafted by the app team; owner review pending."
+}

@@ -1,0 +1,1092 @@
+{
+ "version": 1,
+ "standards": [
+  {
+   "id": "ifc",
+   "name": "IFC4",
+   "full": "Industry Foundation Classes 4 (ISO 16739-1)",
+   "scope": "building elements"
+  },
+  {
+   "id": "brick",
+   "name": "Brick Schema",
+   "full": "Brick Schema (brickschema.org)",
+   "scope": "sensors and equipment"
+  },
+  {
+   "id": "citygml",
+   "name": "CityGML 3.0",
+   "full": "OGC City Geography Markup Language 3.0",
+   "scope": "city objects"
+  }
+ ],
+ "classes": [
+  {
+   "id": "ifc:IfcProduct",
+   "label": "Product",
+   "standard": "ifc",
+   "parent": ""
+  },
+  {
+   "id": "ifc:IfcElement",
+   "label": "Element",
+   "standard": "ifc",
+   "parent": "ifc:IfcProduct"
+  },
+  {
+   "id": "ifc:IfcBuildingElement",
+   "label": "Building element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcWall",
+   "label": "Wall",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcWallStandardCase",
+   "label": "Wall (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcWall"
+  },
+  {
+   "id": "ifc:IfcCurtainWall",
+   "label": "Curtain wall",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcWallElementedCase",
+   "label": "Wall (elemented case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcWall"
+  },
+  {
+   "id": "ifc:IfcSlab",
+   "label": "Slab",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcSlabStandardCase",
+   "label": "Slab (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcSlab"
+  },
+  {
+   "id": "ifc:IfcSlabElementedCase",
+   "label": "Slab (elemented case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcSlab"
+  },
+  {
+   "id": "ifc:IfcRoof",
+   "label": "Roof",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcBeam",
+   "label": "Beam",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcBeamStandardCase",
+   "label": "Beam (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcBeam"
+  },
+  {
+   "id": "ifc:IfcColumn",
+   "label": "Column",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcColumnStandardCase",
+   "label": "Column (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcColumn"
+  },
+  {
+   "id": "ifc:IfcMember",
+   "label": "Member",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcMemberStandardCase",
+   "label": "Member (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcMember"
+  },
+  {
+   "id": "ifc:IfcPlate",
+   "label": "Plate",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcPlateStandardCase",
+   "label": "Plate (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcPlate"
+  },
+  {
+   "id": "ifc:IfcFooting",
+   "label": "Footing",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcPile",
+   "label": "Pile",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcReinforcingBar",
+   "label": "Reinforcing bar",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcReinforcingMesh",
+   "label": "Reinforcing mesh",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcDoor",
+   "label": "Door",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcDoorStandardCase",
+   "label": "Door (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcDoor"
+  },
+  {
+   "id": "ifc:IfcWindow",
+   "label": "Window",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcWindowStandardCase",
+   "label": "Window (standard case)",
+   "standard": "ifc",
+   "parent": "ifc:IfcWindow"
+  },
+  {
+   "id": "ifc:IfcStair",
+   "label": "Stair",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcStairFlight",
+   "label": "Stair flight",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcRamp",
+   "label": "Ramp",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcRampFlight",
+   "label": "Ramp flight",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcRailing",
+   "label": "Railing",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcCovering",
+   "label": "Covering",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcChimney",
+   "label": "Chimney",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcShadingDevice",
+   "label": "Shading device",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcBuildingElementProxy",
+   "label": "Building element proxy",
+   "standard": "ifc",
+   "parent": "ifc:IfcBuildingElement"
+  },
+  {
+   "id": "ifc:IfcElementAssembly",
+   "label": "Element assembly",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcFurnishingElement",
+   "label": "Furnishing element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcFurniture",
+   "label": "Furniture",
+   "standard": "ifc",
+   "parent": "ifc:IfcFurnishingElement"
+  },
+  {
+   "id": "ifc:IfcSystemFurnitureElement",
+   "label": "System furniture element",
+   "standard": "ifc",
+   "parent": "ifc:IfcFurnishingElement"
+  },
+  {
+   "id": "ifc:IfcTransportElement",
+   "label": "Transport element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcGeographicElement",
+   "label": "Geographic element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcCivilElement",
+   "label": "Civil element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcDistributionElement",
+   "label": "Distribution element",
+   "standard": "ifc",
+   "parent": "ifc:IfcElement"
+  },
+  {
+   "id": "ifc:IfcFlowSegment",
+   "label": "Flow segment",
+   "standard": "ifc",
+   "parent": "ifc:IfcDistributionElement"
+  },
+  {
+   "id": "ifc:IfcFlowTerminal",
+   "label": "Flow terminal",
+   "standard": "ifc",
+   "parent": "ifc:IfcDistributionElement"
+  },
+  {
+   "id": "ifc:IfcFlowFitting",
+   "label": "Flow fitting",
+   "standard": "ifc",
+   "parent": "ifc:IfcDistributionElement"
+  },
+  {
+   "id": "ifc:IfcPipeSegment",
+   "label": "Pipe segment",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowSegment"
+  },
+  {
+   "id": "ifc:IfcDuctSegment",
+   "label": "Duct segment",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowSegment"
+  },
+  {
+   "id": "ifc:IfcCableSegment",
+   "label": "Cable segment",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowSegment"
+  },
+  {
+   "id": "ifc:IfcAirTerminal",
+   "label": "Air terminal",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowTerminal"
+  },
+  {
+   "id": "ifc:IfcLightFixture",
+   "label": "Light fixture",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowTerminal"
+  },
+  {
+   "id": "ifc:IfcSanitaryTerminal",
+   "label": "Sanitary terminal",
+   "standard": "ifc",
+   "parent": "ifc:IfcFlowTerminal"
+  },
+  {
+   "id": "ifc:IfcSpatialElement",
+   "label": "Spatial element",
+   "standard": "ifc",
+   "parent": "ifc:IfcProduct"
+  },
+  {
+   "id": "ifc:IfcSite",
+   "label": "Site",
+   "standard": "ifc",
+   "parent": "ifc:IfcSpatialElement"
+  },
+  {
+   "id": "ifc:IfcBuilding",
+   "label": "Building",
+   "standard": "ifc",
+   "parent": "ifc:IfcSpatialElement"
+  },
+  {
+   "id": "ifc:IfcBuildingStorey",
+   "label": "Building storey",
+   "standard": "ifc",
+   "parent": "ifc:IfcSpatialElement"
+  },
+  {
+   "id": "ifc:IfcSpace",
+   "label": "Space",
+   "standard": "ifc",
+   "parent": "ifc:IfcSpatialElement"
+  },
+  {
+   "id": "brick:Point",
+   "label": "Point",
+   "standard": "brick",
+   "parent": ""
+  },
+  {
+   "id": "brick:Sensor",
+   "label": "Sensor",
+   "standard": "brick",
+   "parent": "brick:Point"
+  },
+  {
+   "id": "brick:Water_Level_Sensor",
+   "label": "Water level sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Air_Quality_Sensor",
+   "label": "Air quality sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Temperature_Sensor",
+   "label": "Temperature sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Wind_Speed_Sensor",
+   "label": "Wind speed sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Speed_Sensor",
+   "label": "Speed sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Flow_Sensor",
+   "label": "Flow sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Water_Flow_Sensor",
+   "label": "Water flow sensor",
+   "standard": "brick",
+   "parent": "brick:Flow_Sensor"
+  },
+  {
+   "id": "brick:Electric_Power_Sensor",
+   "label": "Electric power sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Occupancy_Sensor",
+   "label": "Occupancy sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Level_Sensor",
+   "label": "Level sensor",
+   "standard": "brick",
+   "parent": "brick:Sensor"
+  },
+  {
+   "id": "brick:Equipment",
+   "label": "Equipment",
+   "standard": "brick",
+   "parent": ""
+  },
+  {
+   "id": "brick:HVAC_Equipment",
+   "label": "HVAC equipment",
+   "standard": "brick",
+   "parent": "brick:Equipment"
+  },
+  {
+   "id": "brick:Fan",
+   "label": "Fan",
+   "standard": "brick",
+   "parent": "brick:HVAC_Equipment"
+  },
+  {
+   "id": "brick:Pump",
+   "label": "Pump",
+   "standard": "brick",
+   "parent": "brick:Equipment"
+  },
+  {
+   "id": "brick:Electrical_Equipment",
+   "label": "Electrical equipment",
+   "standard": "brick",
+   "parent": "brick:Equipment"
+  },
+  {
+   "id": "brick:Location",
+   "label": "Location",
+   "standard": "brick",
+   "parent": ""
+  },
+  {
+   "id": "brick:Building",
+   "label": "Building",
+   "standard": "brick",
+   "parent": "brick:Location"
+  },
+  {
+   "id": "brick:Floor",
+   "label": "Floor",
+   "standard": "brick",
+   "parent": "brick:Location"
+  },
+  {
+   "id": "brick:Room",
+   "label": "Room",
+   "standard": "brick",
+   "parent": "brick:Location"
+  },
+  {
+   "id": "citygml:AbstractCityObject",
+   "label": "City object",
+   "standard": "citygml",
+   "parent": ""
+  },
+  {
+   "id": "citygml:Building",
+   "label": "Building",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:BuildingPart",
+   "label": "Building part",
+   "standard": "citygml",
+   "parent": "citygml:Building"
+  },
+  {
+   "id": "citygml:BuildingInstallation",
+   "label": "Building installation",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:Room",
+   "label": "Room",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:Road",
+   "label": "Road",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:Bridge",
+   "label": "Bridge",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:Tunnel",
+   "label": "Tunnel",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:WaterBody",
+   "label": "Water body",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:SolitaryVegetationObject",
+   "label": "Solitary vegetation",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:PlantCover",
+   "label": "Plant cover",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:CityFurniture",
+   "label": "City furniture",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:LandUse",
+   "label": "Land use",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  },
+  {
+   "id": "citygml:GenericCityObject",
+   "label": "Generic city object",
+   "standard": "citygml",
+   "parent": "citygml:AbstractCityObject"
+  }
+ ],
+ "display": {
+  "label": "Facility",
+  "class": "citygml:Building",
+  "children": [
+   {
+    "label": "Envelope",
+    "children": [
+     {
+      "label": "Walls",
+      "class": "ifc:IfcWall"
+     },
+     {
+      "label": "Curtain walls",
+      "class": "ifc:IfcCurtainWall"
+     },
+     {
+      "label": "Roofs",
+      "class": "ifc:IfcRoof"
+     },
+     {
+      "label": "Doors",
+      "class": "ifc:IfcDoor"
+     },
+     {
+      "label": "Windows",
+      "class": "ifc:IfcWindow"
+     }
+    ]
+   },
+   {
+    "label": "Structure",
+    "children": [
+     {
+      "label": "Slabs",
+      "class": "ifc:IfcSlab"
+     },
+     {
+      "label": "Beams",
+      "class": "ifc:IfcBeam"
+     },
+     {
+      "label": "Columns",
+      "class": "ifc:IfcColumn"
+     },
+     {
+      "label": "Footings",
+      "class": "ifc:IfcFooting"
+     }
+    ]
+   },
+   {
+    "label": "Circulation",
+    "children": [
+     {
+      "label": "Stairs",
+      "class": "ifc:IfcStair"
+     },
+     {
+      "label": "Ramps",
+      "class": "ifc:IfcRamp"
+     },
+     {
+      "label": "Railings",
+      "class": "ifc:IfcRailing"
+     }
+    ]
+   },
+   {
+    "label": "Services",
+    "children": [
+     {
+      "label": "Distribution",
+      "class": "ifc:IfcDistributionElement"
+     },
+     {
+      "label": "Air terminals",
+      "class": "ifc:IfcAirTerminal"
+     },
+     {
+      "label": "Lighting",
+      "class": "ifc:IfcLightFixture"
+     },
+     {
+      "label": "Water level sensors",
+      "class": "brick:Water_Level_Sensor"
+     }
+    ]
+   },
+   {
+    "label": "Interior",
+    "children": [
+     {
+      "label": "Coverings",
+      "class": "ifc:IfcCovering"
+     },
+     {
+      "label": "Furniture",
+      "class": "ifc:IfcFurnishingElement"
+     }
+    ]
+   },
+   {
+    "label": "Site",
+    "children": [
+     {
+      "label": "Roads",
+      "class": "citygml:Road"
+     },
+     {
+      "label": "Vegetation",
+      "class": "citygml:SolitaryVegetationObject"
+     }
+    ]
+   }
+  ]
+ },
+ "ifcMap": [
+  {
+   "ifc": "IfcAirTerminal",
+   "class": "ifc:IfcAirTerminal",
+   "tags": [
+    "#mep",
+    "#hvac"
+   ]
+  },
+  {
+   "ifc": "IfcBeam",
+   "class": "ifc:IfcBeam",
+   "tags": [
+    "#beams",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcBeamStandardCase",
+   "class": "ifc:IfcBeamStandardCase",
+   "tags": [
+    "#beams",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcBuildingElementProxy",
+   "class": "ifc:IfcBuildingElementProxy",
+   "tags": [
+    "#generic"
+   ]
+  },
+  {
+   "ifc": "IfcCableSegment",
+   "class": "ifc:IfcCableSegment",
+   "tags": [
+    "#mep",
+    "#cables"
+   ]
+  },
+  {
+   "ifc": "IfcChimney",
+   "class": "ifc:IfcChimney",
+   "tags": [
+    "#chimneys"
+   ]
+  },
+  {
+   "ifc": "IfcCivilElement",
+   "class": "ifc:IfcCivilElement",
+   "tags": [
+    "#civil",
+    "#site"
+   ]
+  },
+  {
+   "ifc": "IfcColumn",
+   "class": "ifc:IfcColumn",
+   "tags": [
+    "#columns",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcColumnStandardCase",
+   "class": "ifc:IfcColumnStandardCase",
+   "tags": [
+    "#columns",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcCovering",
+   "class": "ifc:IfcCovering",
+   "tags": [
+    "#finishes",
+    "#coverings"
+   ]
+  },
+  {
+   "ifc": "IfcCurtainWall",
+   "class": "ifc:IfcCurtainWall",
+   "tags": [
+    "#walls",
+    "#facade"
+   ]
+  },
+  {
+   "ifc": "IfcDistributionElement",
+   "class": "ifc:IfcDistributionElement",
+   "tags": [
+    "#mep"
+   ]
+  },
+  {
+   "ifc": "IfcDoor",
+   "class": "ifc:IfcDoor",
+   "tags": [
+    "#doors",
+    "#openings"
+   ]
+  },
+  {
+   "ifc": "IfcDoorStandardCase",
+   "class": "ifc:IfcDoorStandardCase",
+   "tags": [
+    "#doors",
+    "#openings"
+   ]
+  },
+  {
+   "ifc": "IfcDuctSegment",
+   "class": "ifc:IfcDuctSegment",
+   "tags": [
+    "#mep",
+    "#ducts"
+   ]
+  },
+  {
+   "ifc": "IfcElementAssembly",
+   "class": "ifc:IfcElementAssembly",
+   "tags": [
+    "#assemblies"
+   ]
+  },
+  {
+   "ifc": "IfcFlowFitting",
+   "class": "ifc:IfcFlowFitting",
+   "tags": [
+    "#mep",
+    "#fittings"
+   ]
+  },
+  {
+   "ifc": "IfcFlowSegment",
+   "class": "ifc:IfcFlowSegment",
+   "tags": [
+    "#mep",
+    "#flow"
+   ]
+  },
+  {
+   "ifc": "IfcFlowTerminal",
+   "class": "ifc:IfcFlowTerminal",
+   "tags": [
+    "#mep",
+    "#terminals"
+   ]
+  },
+  {
+   "ifc": "IfcFooting",
+   "class": "ifc:IfcFooting",
+   "tags": [
+    "#footings",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcFurnishingElement",
+   "class": "ifc:IfcFurnishingElement",
+   "tags": [
+    "#furniture"
+   ]
+  },
+  {
+   "ifc": "IfcFurniture",
+   "class": "ifc:IfcFurniture",
+   "tags": [
+    "#furniture"
+   ]
+  },
+  {
+   "ifc": "IfcGeographicElement",
+   "class": "ifc:IfcGeographicElement",
+   "tags": [
+    "#landscape",
+    "#site"
+   ]
+  },
+  {
+   "ifc": "IfcLightFixture",
+   "class": "ifc:IfcLightFixture",
+   "tags": [
+    "#mep",
+    "#lighting"
+   ]
+  },
+  {
+   "ifc": "IfcMember",
+   "class": "ifc:IfcMember",
+   "tags": [
+    "#members",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcMemberStandardCase",
+   "class": "ifc:IfcMemberStandardCase",
+   "tags": [
+    "#members",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcPile",
+   "class": "ifc:IfcPile",
+   "tags": [
+    "#piles",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcPipeSegment",
+   "class": "ifc:IfcPipeSegment",
+   "tags": [
+    "#mep",
+    "#pipes"
+   ]
+  },
+  {
+   "ifc": "IfcPlate",
+   "class": "ifc:IfcPlate",
+   "tags": [
+    "#plates",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcPlateStandardCase",
+   "class": "ifc:IfcPlateStandardCase",
+   "tags": [
+    "#plates",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcRailing",
+   "class": "ifc:IfcRailing",
+   "tags": [
+    "#railings",
+    "#safety"
+   ]
+  },
+  {
+   "ifc": "IfcRamp",
+   "class": "ifc:IfcRamp",
+   "tags": [
+    "#ramps",
+    "#circulation"
+   ]
+  },
+  {
+   "ifc": "IfcRampFlight",
+   "class": "ifc:IfcRampFlight",
+   "tags": [
+    "#ramps",
+    "#circulation"
+   ]
+  },
+  {
+   "ifc": "IfcReinforcingBar",
+   "class": "ifc:IfcReinforcingBar",
+   "tags": [
+    "#reinforcement",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcReinforcingMesh",
+   "class": "ifc:IfcReinforcingMesh",
+   "tags": [
+    "#reinforcement",
+    "#structure"
+   ]
+  },
+  {
+   "ifc": "IfcRoof",
+   "class": "ifc:IfcRoof",
+   "tags": [
+    "#roofs",
+    "#envelope"
+   ]
+  },
+  {
+   "ifc": "IfcSanitaryTerminal",
+   "class": "ifc:IfcSanitaryTerminal",
+   "tags": [
+    "#mep",
+    "#plumbing"
+   ]
+  },
+  {
+   "ifc": "IfcShadingDevice",
+   "class": "ifc:IfcShadingDevice",
+   "tags": [
+    "#shading",
+    "#envelope"
+   ]
+  },
+  {
+   "ifc": "IfcSlab",
+   "class": "ifc:IfcSlab",
+   "tags": [
+    "#slabs",
+    "#floors"
+   ]
+  },
+  {
+   "ifc": "IfcSlabElementedCase",
+   "class": "ifc:IfcSlabElementedCase",
+   "tags": [
+    "#slabs"
+   ]
+  },
+  {
+   "ifc": "IfcSlabStandardCase",
+   "class": "ifc:IfcSlabStandardCase",
+   "tags": [
+    "#slabs",
+    "#floors"
+   ]
+  },
+  {
+   "ifc": "IfcStair",
+   "class": "ifc:IfcStair",
+   "tags": [
+    "#stairs",
+    "#circulation"
+   ]
+  },
+  {
+   "ifc": "IfcStairFlight",
+   "class": "ifc:IfcStairFlight",
+   "tags": [
+    "#stairs",
+    "#circulation"
+   ]
+  },
+  {
+   "ifc": "IfcSystemFurnitureElement",
+   "class": "ifc:IfcSystemFurnitureElement",
+   "tags": [
+    "#furniture"
+   ]
+  },
+  {
+   "ifc": "IfcTransportElement",
+   "class": "ifc:IfcTransportElement",
+   "tags": [
+    "#transport",
+    "#equipment"
+   ]
+  },
+  {
+   "ifc": "IfcWall",
+   "class": "ifc:IfcWall",
+   "tags": [
+    "#walls",
+    "#envelope"
+   ]
+  },
+  {
+   "ifc": "IfcWallElementedCase",
+   "class": "ifc:IfcWallElementedCase",
+   "tags": [
+    "#walls"
+   ]
+  },
+  {
+   "ifc": "IfcWallStandardCase",
+   "class": "ifc:IfcWallStandardCase",
+   "tags": [
+    "#walls",
+    "#envelope"
+   ]
+  },
+  {
+   "ifc": "IfcWindow",
+   "class": "ifc:IfcWindow",
+   "tags": [
+    "#windows",
+    "#openings"
+   ]
+  },
+  {
+   "ifc": "IfcWindowStandardCase",
+   "class": "ifc:IfcWindowStandardCase",
+   "tags": [
+    "#windows",
+    "#openings"
+   ]
+  }
+ ]
+}

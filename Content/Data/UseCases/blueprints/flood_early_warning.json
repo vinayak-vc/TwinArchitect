@@ -1,0 +1,102 @@
+{
+  "name": "Flood Early Warning",
+  "sector": "Public Safety",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Detect coastal surge early and coordinate a response before low-lying assets are affected.",
+  "blueprintId": "flood_early_warning",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "wl_corniche",
+    "operator": "RisesAbove",
+    "value": 18,
+    "value2": 0.0,
+    "unit": "cm"
+  },
+  "conditions": {
+    "logic": "Any",
+    "conditions": [
+      {
+        "sourceId": "tide_offshore",
+        "operator": "IsAbove",
+        "value": 1.8,
+        "value2": 0.0,
+        "unit": "m"
+      },
+      {
+        "sourceId": "wx_forecast_rain",
+        "operator": "IsAbove",
+        "value": 60,
+        "value2": 0.0,
+        "unit": "% rain"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "kind": "SendAlert",
+      "params": {
+        "severity": "High",
+        "message": "{sensor} reached {value} in {district}"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "RaiseWorkOrder",
+      "params": {
+        "title": "Inspect {sensor} in {district}",
+        "crew": "Field crew A",
+        "priority": "High"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "NotifyTeam",
+      "params": {
+        "team": "Ops duty"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "RunSimulation",
+      "params": {
+        "rainfallMm": "150"
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Earlier warning",
+      "target": "-45",
+      "unit": "min",
+      "measureKey": ""
+    },
+    {
+      "label": "Assets protected",
+      "target": "18",
+      "unit": "",
+      "measureKey": ""
+    },
+    {
+      "label": "Sensor uptime",
+      "target": "99.2",
+      "unit": "%",
+      "measureKey": "sensorUptime"
+    },
+    {
+      "label": "Agencies alerted",
+      "target": "3",
+      "unit": "",
+      "measureKey": "agenciesAlerted"
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "wl_corniche",
+    "tide_offshore",
+    "wx_forecast_rain"
+  ],
+  "note": "From the reference video. Thresholds editable."
+}

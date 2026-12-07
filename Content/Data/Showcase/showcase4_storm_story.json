@@ -1,0 +1,30 @@
+{
+  "name": "Showcase 4 - Storm story",
+  "loop": false,
+  "endActions": [ { "do": "reset" } ],
+  "shots": [
+    { "name": "Visualising the target area", "lat": 25.3228, "lon": 51.5300, "distanceM": 4200, "headingDeg": 205, "pitchDeg": -32, "travelSec": 6, "holdSec": 6, "orbitDeg": 45,
+      "caption": "VISUALISING TARGET AREA",
+      "actions": [ { "do": "reset" }, { "do": "time", "value": 16.5 }, { "do": "hud", "arg": "on" } ] },
+    { "name": "Rain", "lat": 25.3228, "lon": 51.5300, "distanceM": 3200, "headingDeg": 250, "pitchDeg": -38, "travelSec": 5, "holdSec": 8, "orbitDeg": 35,
+      "caption": "SIMULATING 150 MM RAIN FOR 3 HOURS",
+      "actions": [ { "do": "weather", "arg": "rainy" }, { "do": "time", "value": 17.5 } ] },
+    { "name": "Water pipelines", "lat": 25.3200, "lon": 51.5280, "distanceM": 3000, "headingDeg": 290, "pitchDeg": -48, "travelSec": 5, "holdSec": 8, "orbitDeg": 30,
+      "caption": "ENABLING WATER SUPPLY PIPELINES",
+      "actions": [ { "do": "glow", "arg": "water", "when": "arrive" } ] },
+    { "name": "Drainage pipelines", "lat": 25.3200, "lon": 51.5280, "distanceM": 2800, "headingDeg": 330, "pitchDeg": -50, "travelSec": 4, "holdSec": 8, "orbitDeg": 30,
+      "caption": "ENABLING DRAINAGE PIPELINES",
+      "actions": [ { "do": "glow", "arg": "both", "when": "arrive" } ] },
+    { "name": "Risk zones", "lat": 25.3228, "lon": 51.5300, "distanceM": 2400, "headingDeg": 20, "pitchDeg": -40, "travelSec": 5, "holdSec": 9, "orbitDeg": 40,
+      "caption": "ENABLING ZONE MAPPING BASED ON RISK LEVEL",
+      "actions": [ { "do": "glow", "arg": "off" }, { "do": "intel", "arg": "height", "when": "arrive" } ] },
+    { "name": "Fly through", "lat": 25.3228, "lon": 51.5300, "distanceM": 520, "headingDeg": 120, "pitchDeg": -14, "travelSec": 6, "holdSec": 7, "orbitDeg": 110,
+      "caption": "TOWERS AT RISK" },
+    { "name": "Affected area", "lat": 25.3228, "lon": 51.5300, "distanceM": 1500, "headingDeg": 250, "pitchDeg": -24, "travelSec": 5, "holdSec": 10, "orbitDeg": 40,
+      "caption": "LOCATING AFFECTED AREA",
+      "actions": [ { "do": "affected", "arg": "on" }, { "do": "callouts", "arg": "storm", "when": "arrive" } ] },
+    { "name": "Street level", "lat": 25.3228, "lon": 51.5300, "distanceM": 280, "headingDeg": 200, "pitchDeg": -6, "travelSec": 6, "holdSec": 6, "orbitDeg": 40,
+      "caption": "",
+      "actions": [ { "do": "callouts", "arg": "off" }, { "do": "affected", "arg": "off" }, { "do": "intel", "arg": "close" } ] }
+  ]
+}

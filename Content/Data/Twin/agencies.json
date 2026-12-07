@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "note": "Real agencies, SIMULATED figures: every brief says 'SIMULATION - not an official alert'. MME and MCIT are drafts for owner review (full official names still to be confirmed). Severity thresholds are drafts for owner review.",
+  "agencies": [
+    {
+      "id": "civil_defense",
+      "displayName": "Civil Defense",
+      "shortName": "Civil Defense",
+      "draft": false,
+      "action": "Stage rescue & pumps at deepest zones",
+      "kpis": [
+        {
+          "key": "buildings_exposed",
+          "caption": "BUILDINGS",
+          "format": "int"
+        },
+        {
+          "key": "peak_depth_m",
+          "caption": "PEAK DEPTH",
+          "format": "m1"
+        },
+        {
+          "key": "buildings_gt_1_5",
+          "caption": ">1.5 M BLDGS",
+          "format": "int"
+        },
+        {
+          "key": "highrise_hit_15fl",
+          "caption": "HIGH-RISE HIT (15+ FL)",
+          "format": "int"
+        }
+      ],
+      "severity": [
+        {
+          "key": "buildings_gt_1_5",
+          "op": ">=",
+          "value": 50,
+          "level": "Critical"
+        },
+        {
+          "key": "buildings_exposed",
+          "op": ">=",
+          "value": 20,
+          "level": "High"
+        },
+        {
+          "key": "buildings_exposed",
+          "op": ">",
+          "value": 0,
+          "level": "Medium"
+        }
+      ],
+      "facilityTypes": [
+        "School",
+        "CivilDefense"
+      ],
+      "lists": [
+        "tallest_exposed:8",
+        "facilities"
+      ]
+    },
+    {
+      "id": "ashghal_drainage",
+      "displayName": "Drainage Affairs - Ashghal",
+      "shortName": "Ashghal",
+      "draft": false,
+      "action": "Deploy tankers to low points; clear gully inlets",
+      "kpis": [
+        {
+          "key": "area_ha",
+          "caption": "AREA FLOODED",
+          "format": "ha0"
+        },
+        {
+          "key": "buildings_gt_1_5",
+          "caption": ">1.5 M BLOCKS",
+          "format": "int"
+        },
+        {
+          "key": "buildings_exposed",
+          "caption": "EXPOSED",
+          "format": "int"
+        },
+        {
+          "key": "peak_depth_m",
+          "caption": "PEAK DEPTH",
+          "format": "m1"
+        }
+      ],
+      "severity": [
+        {
+          "key": "area_ha",
+          "op": ">=",
+          "value": 300,
+          "level": "Critical"
+        },
+        {
+          "key": "area_ha",
+          "op": ">=",
+          "value": 100,
+          "level": "High"
+        },
+        {
+          "key": "area_ha",
+          "op": ">",
+          "value": 0,
+          "level": "Medium"
+        }
+      ],
+      "facilityTypes": [
+        "PumpingStation"
+      ],
+      "lists": [
+        "lowest_ponding:10",
+        "facilities"
+      ]
+    },
+    {
+      "id": "traffic_police",
+      "displayName": "Traffic Police",
+      "shortName": "Traffic Police",
+      "draft": false,
+      "action": "Close flooded links; publish signed reroutes",
+      "kpis": [
+        {
+          "key": "links_closed",
+          "caption": "LINKS CLOSED",
+          "format": "int"
+        },
+        {
+          "key": "reroutes",
+          "caption": "REROUTES",
+          "format": "int"
+        },
+        {
+          "key": "network_state",
+          "caption": "NETWORK",
+          "format": "state"
+        },
+        {
+          "key": "major_closed",
+          "caption": "MAJOR CLOSED",
+          "format": "int"
+        }
+      ],
+      "severity": [
+        {
+          "key": "links_closed",
+          "op": ">=",
+          "value": 300,
+          "level": "Critical"
+        },
+        {
+          "key": "links_closed",
+          "op": ">=",
+          "value": 100,
+          "level": "High"
+        },
+        {
+          "key": "links_closed",
+          "op": ">",
+          "value": 0,
+          "level": "Medium"
+        }
+      ],
+      "lists": [
+        "closed_links_by_class",
+        "facilities"
+      ],
+      "facilityTypes": [
+        "Police"
+      ]
+    },
+    {
+      "id": "iccc",
+      "displayName": "ICCC",
+      "shortName": "ICCC",
+      "draft": false,
+      "action": "Escalate breached gauges; coordinate the response",
+      "kpis": [
+        {
+          "key": "sensors_breached",
+          "caption": "SENSORS BREACHED",
+          "format": "ratio"
+        },
+        {
+          "key": "peak_depth_m",
+          "caption": "PEAK DEPTH",
+          "format": "m1"
+        },
+        {
+          "key": "corniche_state",
+          "caption": "CORNICHE",
+          "format": "state"
+        },
+        {
+          "key": "agencies_notified",
+          "caption": "AGENCIES NOTIFIED",
+          "format": "int"
+        }
+      ],
+      "severity": [
+        {
+          "key": "sensors_breached",
+          "op": ">=",
+          "value": 3,
+          "level": "Critical"
+        },
+        {
+          "key": "sensors_breached",
+          "op": ">=",
+          "value": 1,
+          "level": "High"
+        },
+        {
+          "key": "buildings_exposed",
+          "op": ">",
+          "value": 0,
+          "level": "Medium"
+        }
+      ],
+      "lists": [
+        "breached_gauges"
+      ]
+    },
+    {
+      "id": "mme",
+      "displayName": "MME (draft)",
+      "shortName": "MME",
+      "draft": true,
+      "action": "Inspect affected buildings and public spaces; coordinate municipal clean-up",
+      "kpis": [
+        {
+          "key": "buildings_exposed",
+          "caption": "EXPOSED BUILDINGS",
+          "format": "int"
+        },
+        {
+          "key": "area_ha",
+          "caption": "AREA FLOODED",
+          "format": "ha0"
+        },
+        {
+          "key": "facilities_affected",
+          "caption": "FACILITIES AFFECTED",
+          "format": "int"
+        },
+        {
+          "key": "peak_depth_m",
+          "caption": "PEAK DEPTH",
+          "format": "m1"
+        }
+      ],
+      "severity": [
+        {
+          "key": "buildings_exposed",
+          "op": ">=",
+          "value": 100,
+          "level": "High"
+        },
+        {
+          "key": "buildings_exposed",
+          "op": ">",
+          "value": 0,
+          "level": "Medium"
+        }
+      ],
+      "lists": [
+        "facilities_flooded",
+        "inspection"
+      ]
+    },
+    {
+      "id": "mcit",
+      "displayName": "MCIT (draft)",
+      "shortName": "MCIT",
+      "draft": true,
+      "action": "Keep communications and sensor networks running; support public digital alerts",
+      "kpis": [
+        {
+          "key": "sensors_online",
+          "caption": "SENSORS ONLINE",
+          "format": "ratio"
+        },
+        {
+          "key": "sensors_breached",
+          "caption": "BREACHED GAUGES",
+          "format": "ratio"
+        },
+        {
+          "key": "agencies_notified",
+          "caption": "AGENCIES NOTIFIED",
+          "format": "int"
+        },
+        {
+          "key": "network_state",
+          "caption": "NETWORK",
+          "format": "state"
+        }
+      ],
+      "severity": [
+        {
+          "key": "sensors_breached",
+          "op": ">=",
+          "value": 3,
+          "level": "High"
+        },
+        {
+          "key": "sensors_breached",
+          "op": ">=",
+          "value": 1,
+          "level": "Medium"
+        }
+      ],
+      "lists": [
+        "sensors",
+        "sensor_network"
+      ]
+    }
+  ]
+}

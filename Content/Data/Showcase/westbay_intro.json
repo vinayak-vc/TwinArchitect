@@ -1,0 +1,10 @@
+{
+  "name": "West Bay intro",
+  "loop": false,
+  "shots": [
+    { "name": "The bay", "lat": 25.3180, "lon": 51.5290, "distanceM": 6500, "headingDeg": 200, "pitchDeg": -38, "travelSec": 6, "holdSec": 3, "orbitDeg": 40, "caption": "West Bay, Doha" },
+    { "name": "The skyline", "lat": 25.3228, "lon": 51.5300, "distanceM": 1400, "headingDeg": 235, "pitchDeg": -24, "travelSec": 7, "holdSec": 4, "orbitDeg": -55, "caption": "A city of towers" },
+    { "name": "The waterfront", "lat": 25.3060, "lon": 51.5216, "distanceM": 900, "headingDeg": 10, "pitchDeg": -30, "travelSec": 6, "holdSec": 4, "orbitDeg": 60, "caption": "Where the twin begins" },
+    { "name": "Out to the lagoon", "lat": 25.3300, "lon": 51.5100, "distanceM": 4200, "headingDeg": 90, "pitchDeg": -45, "travelSec": 7, "holdSec": 3, "orbitDeg": 30, "caption": "The whole district, live" }
+  ]
+}

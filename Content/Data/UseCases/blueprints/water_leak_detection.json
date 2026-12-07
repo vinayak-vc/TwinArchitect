@@ -1,0 +1,58 @@
+{
+  "name": "Water Leak Detection",
+  "sector": "Energy & Utilities",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Find hidden leaks from the night-flow anomaly and send a crew before water is lost.",
+  "blueprintId": "water_leak_detection",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "night_flow_anomaly",
+    "operator": "RisesAbove",
+    "value": 15,
+    "value2": 0.0,
+    "unit": "%"
+  },
+  "conditions": {
+    "logic": "Any",
+    "conditions": []
+  },
+  "actions": [
+    {
+      "kind": "RaiseWorkOrder",
+      "params": {
+        "title": "Check for a leak near {sensor} in {district}",
+        "crew": "Water crew",
+        "priority": "Medium"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "NotifyTeam",
+      "params": {
+        "team": "Water network desk"
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Water saved",
+      "target": "12",
+      "unit": "%",
+      "measureKey": ""
+    },
+    {
+      "label": "Zones monitored",
+      "target": "4",
+      "unit": "",
+      "measureKey": ""
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "night_flow_anomaly"
+  ],
+  "note": "Thresholds are placeholders: default - tune for your city. Drafted by the app team; owner review pending."
+}

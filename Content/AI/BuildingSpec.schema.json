@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["form","floors","floorHeight","footprintWidth","footprintDepth","podiumFloors","podiumScale",
+               "towerCount","towerSpacing","taperRatio","twistDegrees","setbackEvery","setbackStep",
+               "bulgeAmount","leanDegrees","crystalFacets","skyGardenFloors","helipad","rotationDeg","facade","summary"],
+  "properties": {
+    "form":           { "type": "string", "enum": ["Box","Taper","Twist","Setback","Round","Oval","Crystal","Bulge","Lean","Twin","Podium"] },
+    "floors":         { "type": "integer" },
+    "floorHeight":    { "type": "number" },
+    "footprintWidth": { "type": "number" },
+    "footprintDepth": { "type": "number" },
+    "podiumFloors":   { "type": "integer" },
+    "podiumScale":    { "type": "number" },
+    "towerCount":     { "type": "integer" },
+    "towerSpacing":   { "type": "number" },
+    "taperRatio":     { "type": "number" },
+    "twistDegrees":   { "type": "number" },
+    "setbackEvery":   { "type": "integer" },
+    "setbackStep":    { "type": "number" },
+    "bulgeAmount":    { "type": "number" },
+    "leanDegrees":    { "type": "number" },
+    "crystalFacets":  { "type": "integer" },
+    "skyGardenFloors":{ "type": "array", "items": { "type": "integer" } },
+    "helipad":        { "type": "boolean" },
+    "rotationDeg":    { "type": "number" },
+    "facade":         { "type": "string", "enum": ["BlueGlass","SilverGlass","GreenGlass","BronzeGlass","SmokeGlass","WhiteConcrete","GreyStone","ChampagneMetal","Terracotta","CharcoalPanel"] },
+    "summary":        { "type": "string" }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "name": "Air Quality Response",
+  "sector": "Environment",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Warn residents and operators when air quality drops while the wind is too weak to clear it.",
+  "blueprintId": "air_quality_response",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "aqi_west_bay",
+    "operator": "RisesAbove",
+    "value": 100,
+    "value2": 0.0,
+    "unit": "AQI"
+  },
+  "conditions": {
+    "logic": "All",
+    "conditions": [
+      {
+        "sourceId": "wind_speed",
+        "operator": "IsBelow",
+        "value": 3,
+        "value2": 0.0,
+        "unit": "m/s"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "kind": "PublicAdvisory",
+      "params": {
+        "text": "Air quality is poor in {district}. Sensitive groups should stay indoors."
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "SendAlert",
+      "params": {
+        "severity": "Medium",
+        "message": "{sensor} at {value} in {district}"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "UpdateDashboard",
+      "params": {
+        "status": "{usecase}: AQI {value} at {time}"
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Earlier advisory",
+      "target": "-30",
+      "unit": "min",
+      "measureKey": ""
+    },
+    {
+      "label": "Sensor uptime",
+      "target": "98.0",
+      "unit": "%",
+      "measureKey": "sensorUptime"
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "aqi_west_bay",
+    "wind_speed"
+  ],
+  "note": "Thresholds are placeholders: default - tune for your city. Drafted by the app team; owner review pending."
+}

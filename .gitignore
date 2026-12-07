@@ -1,0 +1,13 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+.env
+
+# Esri ArcGIS Maps SDK: licensed vendor plugin (2 GB, files over GitHub's 100 MB limit). Install it from Esri into Plugins/ArcGISMapsSDK.
+Plugins/ArcGISMapsSDK/
+.claude/settings.local.json
+*.VC.db
+*.VC.opendb

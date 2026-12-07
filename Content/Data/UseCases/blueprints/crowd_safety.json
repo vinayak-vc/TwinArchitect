@@ -1,0 +1,64 @@
+{
+  "name": "Crowd Safety",
+  "sector": "Public Safety",
+  "deployToDistrictId": "district:west-bay",
+  "objective": "Prevent crush risk in the event zone by reacting to rising crowd density.",
+  "blueprintId": "crowd_safety",
+  "trigger": {
+    "kind": "SensorThreshold",
+    "sourceId": "crowd_density",
+    "operator": "RisesAbove",
+    "value": 4,
+    "value2": 0.0,
+    "unit": "p/m2"
+  },
+  "conditions": {
+    "logic": "Any",
+    "conditions": []
+  },
+  "actions": [
+    {
+      "kind": "SendAlert",
+      "params": {
+        "severity": "High",
+        "message": "{sensor} reached {value} in {district}"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "NotifyTeam",
+      "params": {
+        "team": "Event safety"
+      },
+      "bStopOnFailure": false
+    },
+    {
+      "kind": "UpdateDashboard",
+      "params": {
+        "status": "{usecase}: density {value} at {time}"
+      },
+      "bStopOnFailure": false
+    }
+  ],
+  "targetKpis": [
+    {
+      "label": "Earlier warning",
+      "target": "-15",
+      "unit": "min",
+      "measureKey": ""
+    },
+    {
+      "label": "Zones covered",
+      "target": "1",
+      "unit": "",
+      "measureKey": ""
+    }
+  ],
+  "status": "Draft",
+  "version": 0,
+  "cooldownMin": 10,
+  "requiredFeeds": [
+    "crowd_density"
+  ],
+  "note": "Thresholds are placeholders: default - tune for your city. Drafted by the app team; owner review pending."
+}

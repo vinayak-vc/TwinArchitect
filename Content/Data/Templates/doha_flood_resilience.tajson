@@ -1,0 +1,52 @@
+{
+	"schemaVersion": 1,
+	"projectId": "00000000000000000000000000000000",
+	"name": "Doha flood resilience",
+	"createdUtc": "2026.12.06-00.00.00",
+	"modifiedUtc": "2026.12.06-00.00.00",
+	"location":
+	{
+		"lat": 25.32,
+		"lon": 51.53,
+		"alt": 0
+	},
+	"cameraTarget":
+	{
+		"lat": 25.3175,
+		"lon": 51.52,
+		"alt": 0
+	},
+	"cameraHeading": 0,
+	"cameraPitch": -40,
+	"cameraDistance": 3200,
+	"components": [],
+	"importedModelPaths": [],
+	"environment":
+	{
+		"timeOfDayHours": 15,
+		"date": "0001.01.01-00.00.00",
+		"weather": "Rainy"
+	},
+	"layers":
+	{
+		"bSatellite": true,
+		"bBuildings3D": true,
+		"bRoadNetwork": true,
+		"roadColour":
+		{
+			"r": 0.95999997854232788,
+			"g": 0.62000000476837158,
+			"b": 0.039999999105930328,
+			"a": 1
+		},
+		"bTrafficSignals": true,
+		"bStreetLights": true,
+		"bPowerGrid": false,
+		"bMyComponents": true,
+		"bUploadedRoads": true
+	},
+	"uploadedRoadsPath": "",
+	"facade": "SilverGlass",
+	"aiStructure": null,
+	"buildSite": null
+}
