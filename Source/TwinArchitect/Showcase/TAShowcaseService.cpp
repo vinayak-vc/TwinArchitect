@@ -354,7 +354,7 @@ void UTAShowcaseService::HandleStopped()
 		if (UWorld* CW = GetWorld()) { if (UTAGeoSubsystem* GeoSub = CW->GetSubsystem<UTAGeoSubsystem>()) { GeoSub->SetMeshColliders(bCollidersWere); } }
 		bCollidersChanged = false;
 	}
-	if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* N = W->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(UTABuildingNamesService::LoadEnabledSetting(), false); } } // back to the user's own choice
+	if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* N = W->GetSubsystem<UTABuildingNamesService>()) { N->SetMode(UTABuildingNamesService::LoadModeSetting(), false); } } // back to the user's own choice
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" ended."), *CurrentId);
 	if (UWorld* FW = GetWorld()) { if (APlayerController* FpsPC = FW->GetFirstPlayerController()) { UTAFpsOverlayWidget::Set(FpsPC, bFpsWasOn); } }
 	const FPerfReport Perf = MakeReport(FrameSeconds, FrameShot, ShotNames);

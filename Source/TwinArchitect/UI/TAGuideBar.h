@@ -81,6 +81,10 @@ public:
 	/** The "Names" switch (building names over the 3D buildings): the owner turns the names on or off. */
 	TFunction<void(bool /*bOn*/)> OnToggleNames;
 	void SetNamesOn(bool bOn);
+	/** 0 off, 1 smart (a tiered few + the hovered / selected name), 2 hover only. The button cycles them. */
+	TFunction<void(int32 /*Mode*/)> OnNamesModeChanged;
+	void SetNamesMode(int32 Mode);
+	int32 GetNamesMode() const { return NamesMode; }
 	bool AreNamesOn() const { return bNamesOn; }
 
 	/** BT-132: the bar can be hidden (the "v" button) and brought back from a small tab; remembered in the user ini. */
@@ -111,6 +115,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> NamesLabel;
 	bool bNamesOn = true;
+	int32 NamesMode = 1;
 	bool bCollapsed = false;
 	void ApplyCollapsed();
 	FString HintShown;

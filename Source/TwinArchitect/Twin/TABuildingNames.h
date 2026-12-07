@@ -32,12 +32,46 @@ struct TWINARCHITECT_API FTABuildingNames
 		float DistanceM = 0.f;
 		float HeightM = 0.f;
 		bool bOnScreen = true;
+		FVector WorldCm = FVector::ZeroVector;  // the roof anchor in the world: the widget re-projects it every frame
+		int32 FocusKind = 0;                    // 0 none, 1 hovered, 2 selected: shown whatever the tier says, full name, highlighted
+		bool bWasShown = false;                 // placed by the last pass: kept a little longer (no flicker as the camera moves)
 	};
 	struct FPlaced
 	{
 		FString Text;
-		FVector2D Screen = FVector2D::ZeroVector;
+		FVector2D Screen = FVector2D::ZeroVector;   // the pill's centre (Slate units)
+		FString Key;                                // the same label has the same key from pass to pass (the widget fades it in and out by key)
+		FVector WorldCm = FVector::ZeroVector;
+		bool bHasWorld = false;                     // true: the widget follows WorldCm every frame, draws a roof dot and a leader line
+		FVector2D Anchor = FVector2D::ZeroVector;   // the roof point on screen when the label was placed
+		float DistanceM = 0.f;
+		float Scale = 1.f;                          // smaller far away
+		float DistanceAlpha = 1.f;                  // fainter far away
+		int32 FocusKind = 0;
 	};
+
+	/** What a camera height allows on screen: how many names, how tall a building must be to get one, how far a name may be. */
+	struct FTier
+	{
+		int32 MaxCount = MaxLabels;
+		float MinHeightM = 0.f;
+		float MaxDistanceM = MaxDistanceM_Default;
+	};
+	static constexpr float MaxDistanceM_Default = 4500.f;
+	static constexpr float PinPx = 30.f;            // the leader line from the roof dot up to the pill, at scale 1
+	/** High up: a few landmark towers; lower: more; at street level: the near ones, all heights. */
+	static FTier TierFor(double CameraAltitudeM);
+	/** 1.0 near, 0.62 from 4 km: names shrink with distance. */
+	static float ScaleFor(float DistanceM);
+	/** 1.0 until three quarters of the range, then fading to 0 at the range's end. */
+	static float DistanceAlphaFor(float DistanceM, float RangeM);
+	/** A key that is the same for the same label (name and a ~10 m cell of its anchor), whatever the frame. */
+	static FString KeyFor(const FString& Name, const FVector& WorldCm);
+	/** The label's full text for the highlighted (hovered / selected) one: the whole name, up to 80 characters. */
+	static FString FullText(const FString& Name);
+
+	/** The tiered pick: focus labels first (always shown), then by height (labels that were shown get a bonus), tier limits, no overlaps, roof pins. FocusOnly = hover-only mode. */
+	static TArray<FPlaced> PickTiered(const TArray<FCandidate>& Candidates, const FTier& Tier, bool bFocusOnly, const TArray<FBox2D>& Blocked, float PinPixels);
 
 	/** Every building that has a real name: trimmed, control characters removed, at most 80 characters; the same name twice at nearly the same place is listed once. */
 	static TArray<FNamed> NamedFrom(const FTATwinDataset& Data);

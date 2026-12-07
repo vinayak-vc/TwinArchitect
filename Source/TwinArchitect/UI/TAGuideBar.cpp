@@ -138,8 +138,8 @@ void UTAGuideBar::BuildTree()
 	}
 	GWrapAt = SavedWrap;
 	AddH(Row, Btn(WidgetTree, TEXT("?"), FTAGlassTheme::ControlFill(), FTAGlassTheme::TextPrimary(), [this]() { if (OnHelp) { OnHelp(); } }), FMargin(0.f, 0.f, 4.f, 0.f));
-	UTAInsightsButton* NamesBtn = Btn(WidgetTree, TEXT("Names: on"), FTAGlassTheme::ControlFill(), FTAGlassTheme::TextPrimary(), [this]() { SetNamesOn(!bNamesOn); if (OnToggleNames) { OnToggleNames(bNamesOn); } });
-	NamesBtn->SetToolTipText(FText::FromString(TEXT("Show or hide the building names over the 3D buildings")));
+	UTAInsightsButton* NamesBtn = Btn(WidgetTree, TEXT("Names: on"), FTAGlassTheme::ControlFill(), FTAGlassTheme::TextPrimary(), [this]() { SetNamesMode((NamesMode + 1) % 3); if (OnNamesModeChanged) { OnNamesModeChanged(NamesMode); } else if (OnToggleNames) { OnToggleNames(bNamesOn); } });
+	NamesBtn->SetToolTipText(FText::FromString(TEXT("Building names: smart (a few landmarks from high up, more as you come down), hover (only the name of the building under the mouse), or off")));
 	NamesLabel = Cast<UTextBlock>(NamesBtn->GetContent());
 	AddH(Row, NamesBtn, FMargin(0.f, 0.f, 4.f, 0.f));
 	UTAInsightsButton* HideBtn = Btn(WidgetTree, TEXT("v"), FTAGlassTheme::ControlFill(), FTAGlassTheme::TextPrimary(), [this]() { SetCollapsed(true); });
@@ -167,8 +167,14 @@ void UTAGuideBar::SetCollapsed(bool bInCollapsed, bool bSave)
 
 void UTAGuideBar::SetNamesOn(bool bOn)
 {
-	bNamesOn = bOn;
-	if (NamesLabel) { NamesLabel->SetText(FText::FromString(bOn ? TEXT("Names: on") : TEXT("Names: off"))); }
+	SetNamesMode(bOn ? 1 : 0);
+}
+
+void UTAGuideBar::SetNamesMode(int32 Mode)
+{
+	NamesMode = FMath::Clamp(Mode, 0, 2);
+	bNamesOn = NamesMode != 0;
+	if (NamesLabel) { NamesLabel->SetText(FText::FromString(NamesMode == 0 ? TEXT("Names: off") : NamesMode == 1 ? TEXT("Names: smart") : TEXT("Names: hover"))); }
 }
 
 void UTAGuideBar::ApplyCollapsed()

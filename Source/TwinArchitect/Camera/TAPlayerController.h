@@ -187,6 +187,10 @@ private:
 	FVector HoverFocusWorld = FVector::ZeroVector;
 	float HoverFocusSizeM = 100.f;
 	void ClearBuildingSelection();
+	/** Tells the names service which building is hovered / selected, so those two always have a label (full name, highlighted). */
+	void PushFocusNames();
+	FString HoverLabelName;
+	FString SelectedLabelName;
 	float HoverTraceAccum = 0.f;
 	TWeakObjectPtr<class UTAFloorComponent> HoveredFloor;
 

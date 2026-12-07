@@ -8,6 +8,10 @@
 
 class UTABuildingNameWidget;
 
+/** How the names are shown: Off; Smart = a tiered few by camera height (landmarks from high up, more as you come down) plus the hovered / selected one; Hover = only the hovered / selected building's name. */
+UENUM()
+enum class ETANamesMode : uint8 { Off, Smart, Hover };
+
 /**
  * Names over the 3D buildings, like the ArcGIS Scene Viewer: as the camera flies, the labels of the area under it stream in from Esri's
  * public "Open 3D Labels" scene layer (small nodes, read on demand, kept in memory only: nothing is downloaded up front or stored). The
@@ -33,9 +37,17 @@ public:
 	virtual bool IsTickable() const override { return !IsTemplate() && GetWorld() && GetWorld()->IsGameWorld(); }
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UTABuildingNamesService, STATGROUP_Tickables); }
 
+	/** On = the saved mode if it is on, else Smart; off = Off. */
 	void SetEnabled(bool bOn, bool bSave = true);
 	bool IsEnabled() const { return bEnabled; }
 	static bool LoadEnabledSetting();
+	void SetMode(ETANamesMode InMode, bool bSave = true);
+	ETANamesMode GetMode() const { return Mode; }
+	static ETANamesMode LoadModeSetting();
+	/** Off -> Smart -> Hover -> Off (the guide bar button and `ta.names` without a word). */
+	static ETANamesMode NextMode(ETANamesMode M) { return M == ETANamesMode::Off ? ETANamesMode::Smart : M == ETANamesMode::Smart ? ETANamesMode::Hover : ETANamesMode::Off; }
+	/** The names of the hovered and the selected building (empty for none): they always get a label, full name, highlighted. */
+	void SetFocusNames(const FString& Hover, const FString& Selected) { FocusHover = Hover; FocusSelected = Selected; }
 	int32 GetLabelCount() const { return ShownCount; }
 	/** What the labels are drawn from right now: the streamed Esri labels, or the offline dataset. */
 	bool IsUsingStreamedLabels() const { return bUsingStreamed; }
@@ -91,6 +103,10 @@ private:
 
 	bool bLocalLoaded = false;
 	bool bEnabled = true;
+	ETANamesMode Mode = ETANamesMode::Smart;
+	FString FocusHover;
+	FString FocusSelected;
+	TSet<FString> PreviousKeys; // the labels placed by the last pass (they get a little hysteresis)
 	bool bSettingRead = false;
 	bool bUsingStreamed = false;
 	float Elapsed = 0.f;

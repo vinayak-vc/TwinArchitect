@@ -321,10 +321,10 @@ void ATAPlayerController::CreateGuide()
 		GuideBar->OnHelp = [this]() { OnShortcutsHelp(); };
 		GuideBar->ShouldHide = [this]() { return IsShowcaseMode(); };
 		// Building names over the 3D buildings (on by default; the switch is remembered).
-		GuideBar->SetNamesOn(UTABuildingNamesService::LoadEnabledSetting());
-		GuideBar->OnToggleNames = [this](bool bOn)
+		GuideBar->SetNamesMode(static_cast<int32>(UTABuildingNamesService::LoadModeSetting()));
+		GuideBar->OnNamesModeChanged = [this](int32 Mode)
 		{
-			if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* Names = W->GetSubsystem<UTABuildingNamesService>()) { Names->SetEnabled(bOn); } }
+			if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* Names = W->GetSubsystem<UTABuildingNamesService>()) { Names->SetMode(static_cast<ETANamesMode>(FMath::Clamp(Mode, 0, 2))); } }
 		};
 	}
 	// BT-140: the camera paths panel.
@@ -822,6 +822,8 @@ void ATAPlayerController::OnLeftMouseReleased()
 		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE, HitResult.ImpactPoint);
 		LastClickWorld = HitResult.ImpactPoint; // F flies here when the click was not on a building we have data for
 		bHaveClickPoint = true;
+		SelectedLabelName = bNamed ? Name : FString();
+		PushFocusNames();
 		if (!BuildingInfoWidget)
 		{
 			BuildingInfoWidget = CreateWidget<UTABuildingInfoWidget>(this, UTABuildingInfoWidget::StaticClass());
@@ -1551,6 +1553,8 @@ void ATAPlayerController::OnFocusBuildingShortcut()
 void ATAPlayerController::ClearBuildingSelection()
 {
 	bHaveClickPoint = false;
+	SelectedLabelName.Reset();
+	PushFocusNames();
 	SelectedBuildingIndex = INDEX_NONE;
 	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
 }
@@ -1566,7 +1570,7 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	const UTACameraDirector* Director = World ? World->GetSubsystem<UTACameraDirector>() : nullptr;
 	const bool bBusy = bDrawModeActive || bPickingSite || IsInputKeyDown(EKeys::LeftMouseButton) || IsInputKeyDown(EKeys::RightMouseButton) || IsInputKeyDown(EKeys::MiddleMouseButton)
 		|| (Director && Director->IsPlaying());
-	if (!Geo || bBusy || !Geo->IsMapReady() || !EnsureInfoDataset()) { ClearHover(); return; }
+	if (!Geo || bBusy || !Geo->IsMapReady() || !EnsureInfoDataset()) { ClearHover(); HoverLabelName.Reset(); PushFocusNames(); return; }
 
 	FVector2D Mouse;
 	if (!GetMousePosition(Mouse.X, Mouse.Y)) { ClearHover(); return; }
@@ -1583,7 +1587,14 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	FHitResult Hit;
 	if (!Geo->PickGeo(Mouse, GeoPt, Hit)) { ClearHover(); return; }
 	const int32 Index = FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPt);
-	if (Index == INDEX_NONE || Index == SelectedBuildingIndex) { ClearHover(); return; }
+	if (Index == INDEX_NONE || Index == SelectedBuildingIndex) { ClearHover(); HoverLabelName.Reset(); PushFocusNames(); return; }
+	{
+		// The name the hovered building has among the labels (the streamed Esri name, or the data's own).
+		FString Near;
+		UTABuildingNamesService* NamesSvc = World->GetSubsystem<UTABuildingNamesService>();
+		HoverLabelName = (NamesSvc && NamesSvc->FindNameNear(Hit.ImpactPoint, 45.0, Near)) ? Near : InfoDataset->Buildings[Index].Name;
+		PushFocusNames();
+	}
 	if (Index != HoverBuildingIndex)
 	{
 		HoverBuildingIndex = Index;
@@ -1593,4 +1604,14 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	{
 		ShowBuildingShell(0, Index, Hit.ImpactPoint);
 	}
+}
+
+void ATAPlayerController::PushFocusNames()
+{
+	UWorld* World = GetWorld();
+	UTABuildingNamesService* Names = World ? World->GetSubsystem<UTABuildingNamesService>() : nullptr;
+	if (!Names) { return; }
+	FString Selected = SelectedLabelName;
+	if (Selected.IsEmpty() && SelectedBuildingIndex != INDEX_NONE && InfoDataset.IsValid() && InfoDataset->Buildings.IsValidIndex(SelectedBuildingIndex)) { Selected = InfoDataset->Buildings[SelectedBuildingIndex].Name; }
+	Names->SetFocusNames(HoverBuildingIndex != INDEX_NONE ? HoverLabelName : FString(), Selected);
 }

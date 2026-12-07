@@ -78,40 +78,106 @@ TArray<FBox2D> FTABuildingNames::UiBlockedRects(const FVector2D& V)
 	return R;
 }
 
-TArray<FTABuildingNames::FPlaced> FTABuildingNames::Pick(const TArray<FCandidate>& Candidates, int32 MaxCount, const TArray<FBox2D>& Blocked)
+FTABuildingNames::FTier FTABuildingNames::TierFor(double CameraAltitudeM)
+{
+	FTier T;
+	if (CameraAltitudeM > 2500.0) { T.MaxCount = 10; T.MinHeightM = 90.f; T.MaxDistanceM = 7000.f; }
+	else if (CameraAltitudeM > 1000.0) { T.MaxCount = 18; T.MinHeightM = 45.f; T.MaxDistanceM = 4500.f; }
+	else if (CameraAltitudeM > 400.0) { T.MaxCount = 28; T.MinHeightM = 15.f; T.MaxDistanceM = 2600.f; }
+	else { T.MaxCount = MaxLabels; T.MinHeightM = 0.f; T.MaxDistanceM = 1400.f; }
+	return T;
+}
+
+float FTABuildingNames::ScaleFor(float DistanceM)
+{
+	return FMath::GetMappedRangeValueClamped(FVector2f(300.f, 4000.f), FVector2f(1.f, 0.62f), DistanceM);
+}
+
+float FTABuildingNames::DistanceAlphaFor(float DistanceM, float RangeM)
+{
+	if (RangeM <= 1.f) { return 0.f; }
+	return FMath::GetMappedRangeValueClamped(FVector2f(RangeM * 0.75f, RangeM), FVector2f(1.f, 0.f), DistanceM);
+}
+
+FString FTABuildingNames::KeyFor(const FString& Name, const FVector& WorldCm)
+{
+	return FString::Printf(TEXT("%s|%lld|%lld"), *Name.ToLower(), static_cast<int64>(FMath::FloorToDouble(WorldCm.X / 1000.0)), static_cast<int64>(FMath::FloorToDouble(WorldCm.Y / 1000.0)));
+}
+
+FString FTABuildingNames::FullText(const FString& Name)
+{
+	return TABuildingNamesPrivate::CleanName(Name);
+}
+
+TArray<FTABuildingNames::FPlaced> FTABuildingNames::PickTiered(const TArray<FCandidate>& Candidates, const FTier& Tier, bool bFocusOnly, const TArray<FBox2D>& Blocked, float PinPixels)
 {
 	TArray<const FCandidate*> Order;
 	for (const FCandidate& C : Candidates)
 	{
-		if (!C.bOnScreen || C.DistanceM > MaxDistanceM || C.DistanceM < 0.f || C.Name.IsEmpty() || !IsDrawable(C.Name)) { continue; }
+		const bool bFocus = C.FocusKind != 0;
+		if (!C.bOnScreen || C.DistanceM < 0.f || C.Name.IsEmpty() || !IsDrawable(C.Name)) { continue; }
 		if (!FMath::IsFinite(C.Screen.X) || !FMath::IsFinite(C.Screen.Y)) { continue; }
+		if (bFocusOnly && !bFocus) { continue; }
+		if (!bFocus)
+		{
+			// A label that was shown keeps its place a little beyond the limits (hysteresis: no flicker at the edge of a tier).
+			const float Slack = C.bWasShown ? 1.15f : 1.f;
+			if (C.DistanceM > Tier.MaxDistanceM * Slack) { continue; }
+			if (C.HeightM < Tier.MinHeightM * (C.bWasShown ? 0.75f : 1.f)) { continue; }
+		}
+		else if (C.DistanceM > 20000.f) { continue; }
 		Order.Add(&C);
 	}
 	Order.Sort([](const FCandidate& A, const FCandidate& B)
 	{
-		if (!FMath::IsNearlyEqual(A.HeightM, B.HeightM, 0.5f)) { return A.HeightM > B.HeightM; }
+		if (A.FocusKind != B.FocusKind) { return A.FocusKind > B.FocusKind; }
+		const float Ha = A.HeightM + (A.bWasShown ? 25.f : 0.f), Hb = B.HeightM + (B.bWasShown ? 25.f : 0.f);
+		if (!FMath::IsNearlyEqual(Ha, Hb, 0.5f)) { return Ha > Hb; }
 		if (!FMath::IsNearlyEqual(A.DistanceM, B.DistanceM, 1.f)) { return A.DistanceM < B.DistanceM; }
 		return A.Name < B.Name;
 	});
 
 	TArray<FPlaced> Placed;
 	TArray<FBox2D> Boxes;
+	int32 Normal = 0;
 	for (const FCandidate* C : Order)
 	{
-		if (Placed.Num() >= MaxCount) { break; }
-		const FString Text = PillText(C->Name);
-		const float W = PillWidthPx(Text);
-		const FBox2D Box(C->Screen - FVector2D(W * 0.5f, PillHeightPx * 0.5f), C->Screen + FVector2D(W * 0.5f, PillHeightPx * 0.5f));
+		const bool bFocus = C->FocusKind != 0;
+		if (!bFocus && Normal >= Tier.MaxCount) { continue; }
+		const FString Text = bFocus ? FullText(C->Name) : PillText(C->Name);
+		const float Scale = bFocus ? FMath::Max(1.15f, ScaleFor(C->DistanceM)) : ScaleFor(C->DistanceM);
+		const float W = PillWidthPx(Text) * Scale;
+		const float H = PillHeightPx * Scale;
+		// With a pin the pill stands PinPixels above the roof dot; without one (the old placement) it is centred on the point.
+		const FVector2D Centre = PinPixels > 0.f ? C->Screen - FVector2D(0.0, PinPixels * Scale + H * 0.5) : C->Screen;
+		const FBox2D Box(Centre - FVector2D(W * 0.5f, H * 0.5f), Centre + FVector2D(W * 0.5f, H * 0.5f));
 		bool bOverlap = false;
 		for (const FBox2D& Other : Blocked) { if (Box.Intersect(Other)) { bOverlap = true; break; } }
-		if (bOverlap) { continue; }
-		for (const FBox2D& Other : Boxes) { if (Box.Intersect(Other)) { bOverlap = true; break; } }
-		if (bOverlap) { continue; }
+		if (bOverlap && !bFocus) { continue; }
+		if (!bFocus) { for (const FBox2D& Other : Boxes) { if (Box.Intersect(Other)) { bOverlap = true; break; } } if (bOverlap) { continue; } }
 		Boxes.Add(Box);
 		FPlaced P;
 		P.Text = Text;
-		P.Screen = C->Screen;
+		P.Screen = Centre;
+		P.Anchor = C->Screen;
+		P.bHasWorld = PinPixels > 0.f;
+		P.WorldCm = C->WorldCm;
+		P.Key = KeyFor(C->Name, C->WorldCm);
+		P.DistanceM = C->DistanceM;
+		P.Scale = Scale;
+		P.DistanceAlpha = bFocus ? 1.f : DistanceAlphaFor(C->DistanceM, Tier.MaxDistanceM);
+		P.FocusKind = C->FocusKind;
 		Placed.Add(MoveTemp(P));
+		if (!bFocus) { ++Normal; }
 	}
 	return Placed;
+}
+
+TArray<FTABuildingNames::FPlaced> FTABuildingNames::Pick(const TArray<FCandidate>& Candidates, int32 MaxCount, const TArray<FBox2D>& Blocked)
+{
+	FTier T;
+	T.MaxCount = MaxCount;
+	T.MinHeightM = 0.f;
+	T.MaxDistanceM = MaxDistanceM_Default; // the old rule: everything up to 4.5 km, tallest first
+	return PickTiered(Candidates, T, false, Blocked, 0.f);
 }

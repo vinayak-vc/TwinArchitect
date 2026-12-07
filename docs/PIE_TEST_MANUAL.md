@@ -760,3 +760,10 @@ What to look at, because only PIE shows it:
 - Hover = cyan, selected = amber; elastic pop on appear.
 - F: selected building, else the hovered one, else the last clicked point (no building data needed): flies close and centres it.
 - Test helper: ta.shell [hover|selected|off] puts a test building in front of the camera (use with ta.shot).
+
+## 49. Building names, redesigned (2026-12-07)
+- Tiers by camera height: from high up 10 names (towers of 90 m and up, within 7 km); lower 18 / 28; at street level up to 45 within 1.4 km, any height. Names shrink (to 0.62x at 4 km) and fade out over the last quarter of their range.
+- Each name is a roof DOT, a thin LEADER line and a pill above it. The widget re-projects every name every frame (it used to jump 5 times a second), and a name fades in / out (about 0.2 s) when it enters or leaves the set. A name that was shown stays a little past the limits, so nothing flickers at a tier edge.
+- The hovered building's name is always shown, full, bigger, with a cyan border; the selected one's amber. Hover over a building and check its name appears even from high up.
+- Modes: the guide-bar button cycles Names: smart -> hover -> off (hover = only the hovered / selected name); console ta.names smart|hover|off|on. Remembered.
+- Not done: styling by type (parks as plain text, road names flat along the road): the labels carry no category yet.

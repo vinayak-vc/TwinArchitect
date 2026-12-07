@@ -19,19 +19,41 @@ bool UTABuildingNamesService::ShouldCreateSubsystem(UObject* Outer) const
 	return World && World->IsGameWorld() && Super::ShouldCreateSubsystem(Outer);
 }
 
+ETANamesMode UTABuildingNamesService::LoadModeSetting()
+{
+	int32 M = 1; // Smart by default: the reference look has the names
+	bool bLegacy = true;
+	if (GConfig)
+	{
+		if (GConfig->GetInt(TEXT("TwinArchitect"), TEXT("BuildingNamesMode"), M, GGameUserSettingsIni)) { return static_cast<ETANamesMode>(FMath::Clamp(M, 0, 2)); }
+		GConfig->GetBool(TEXT("TwinArchitect"), TEXT("BuildingNames"), bLegacy, GGameUserSettingsIni); // the older on / off setting
+	}
+	return bLegacy ? ETANamesMode::Smart : ETANamesMode::Off;
+}
+
 bool UTABuildingNamesService::LoadEnabledSetting()
 {
-	bool b = true; // on by default: the reference look has the names
-	if (GConfig) { GConfig->GetBool(TEXT("TwinArchitect"), TEXT("BuildingNames"), b, GGameUserSettingsIni); }
-	return b;
+	return LoadModeSetting() != ETANamesMode::Off;
+}
+
+void UTABuildingNamesService::SetMode(ETANamesMode InMode, bool bSave)
+{
+	Mode = InMode;
+	bEnabled = InMode != ETANamesMode::Off;
+	bSettingRead = true;
+	if (bSave && GConfig)
+	{
+		GConfig->SetInt(TEXT("TwinArchitect"), TEXT("BuildingNamesMode"), static_cast<int32>(InMode), GGameUserSettingsIni);
+		GConfig->SetBool(TEXT("TwinArchitect"), TEXT("BuildingNames"), bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	if (!bEnabled && Widget) { Widget->HideAll(); ShownCount = 0; PreviousKeys.Reset(); }
 }
 
 void UTABuildingNamesService::SetEnabled(bool bOn, bool bSave)
 {
-	bEnabled = bOn;
-	bSettingRead = true;
-	if (bSave && GConfig) { GConfig->SetBool(TEXT("TwinArchitect"), TEXT("BuildingNames"), bOn, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
-	if (!bOn && Widget) { Widget->HideAll(); ShownCount = 0; }
+	const ETANamesMode Saved = LoadModeSetting();
+	SetMode(bOn ? (Saved == ETANamesMode::Off ? ETANamesMode::Smart : Saved) : ETANamesMode::Off, bSave);
 }
 
 void UTABuildingNamesService::LoadLocalNames()
@@ -77,7 +99,7 @@ int32 UTABuildingNamesService::StoreNodeLabels(int32 NodeIndex, const TArray<FTA
 void UTABuildingNamesService::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (!bSettingRead) { bEnabled = LoadEnabledSetting(); bSettingRead = true; }
+	if (!bSettingRead) { Mode = LoadModeSetting(); bEnabled = Mode != ETANamesMode::Off; bSettingRead = true; }
 	Elapsed += DeltaTime;
 	if (Elapsed < 0.2f) { return; }
 	ElapsedSelect += Elapsed;
@@ -318,19 +340,28 @@ void UTABuildingNamesService::Update()
 	const float Scale = FMath::Max(UWidgetLayoutLibrary::GetViewportScale(PC), 0.1f);
 	TArray<FTABuildingNames::FCandidate> Candidates;
 	Candidates.Reserve(Active.Num());
+	const FString HoverLower = FocusHover.ToLower(), SelectedLower = FocusSelected.ToLower();
 	for (const FLabelEntry* E : Active)
 	{
 		if (!E->bHavePosition) { continue; }
 		FTABuildingNames::FCandidate C;
 		C.Name = E->Text;
 		C.HeightM = E->Priority;
+		C.WorldCm = E->Cm;
 		C.DistanceM = static_cast<float>(FVector::Dist(E->Cm, CamLoc) / 100.0);
 		FVector2D Px;
 		C.bOnScreen = PC->ProjectWorldLocationToScreen(E->Cm, Px, /*bPlayerViewportRelative=*/false) && Px.X >= 0 && Px.Y >= 0 && Px.X <= SizeX && Px.Y <= SizeY;
-		C.Screen = Px / Scale;
+		C.Screen = Px / Scale; // the roof point; the pill stands above it on its leader line
+		const FString Lower = E->Text.ToLower();
+		C.FocusKind = (!SelectedLower.IsEmpty() && Lower == SelectedLower) ? 2 : (!HoverLower.IsEmpty() && Lower == HoverLower) ? 1 : 0;
+		C.bWasShown = PreviousKeys.Contains(FTABuildingNames::KeyFor(E->Text, E->Cm));
 		Candidates.Add(C);
 	}
-	const TArray<FTABuildingNames::FPlaced> Placed = FTABuildingNames::Pick(Candidates, FTABuildingNames::MaxLabels, FTABuildingNames::UiBlockedRects(FVector2D(SizeX, SizeY) / Scale));
+	// What the camera height allows: a few landmarks from high up, more as it comes down. Hover mode shows only the hovered / selected name.
+	const FTABuildingNames::FTier Tier = FTABuildingNames::TierFor(FMath::IsFinite(Cam.Alt) ? FMath::Max(0.0, Cam.Alt) : 0.0);
+	const TArray<FTABuildingNames::FPlaced> Placed = FTABuildingNames::PickTiered(Candidates, Tier, Mode == ETANamesMode::Hover, FTABuildingNames::UiBlockedRects(FVector2D(SizeX, SizeY) / Scale), FTABuildingNames::PinPx);
+	PreviousKeys.Reset();
+	for (const FTABuildingNames::FPlaced& P : Placed) { PreviousKeys.Add(P.Key); }
 	ShownCount = Placed.Num();
 	Widget->Present(Placed);
 }
@@ -352,16 +383,22 @@ bool UTABuildingNamesService::FindNameNear(const FVector& Cm, double MaxM, FStri
 
 static FAutoConsoleCommandWithWorldAndArgs GTANamesCmd(
 	TEXT("ta.names"),
-	TEXT("Building names over the 3D buildings (streamed from Esri's Open 3D Labels as you fly): ta.names on | off (remembered)."),
+	TEXT("Building names over the 3D buildings: ta.names on | smart | hover | off. `on` and `smart`: a few landmarks from high up, more as you come down, plus the hovered / selected name. `hover`: only that name. No word: next mode. Remembered."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		UTABuildingNamesService* S = World ? World->GetSubsystem<UTABuildingNamesService>() : nullptr;
 		if (!S) { UE_LOG(LogTwinArchitect, Log, TEXT("ta.names: only in a running game.")); return; }
-		if (Args.Num() >= 1 && (Args[0].Equals(TEXT("on"), ESearchCase::IgnoreCase) || Args[0].Equals(TEXT("off"), ESearchCase::IgnoreCase)))
+		if (Args.Num() >= 1)
 		{
-			S->SetEnabled(Args[0].Equals(TEXT("on"), ESearchCase::IgnoreCase));
+			const FString A = Args[0].ToLower();
+			if (A == TEXT("on") || A == TEXT("smart")) { S->SetMode(ETANamesMode::Smart); }
+			else if (A == TEXT("hover")) { S->SetMode(ETANamesMode::Hover); }
+			else if (A == TEXT("off")) { S->SetMode(ETANamesMode::Off); }
 		}
-		UE_LOG(LogTwinArchitect, Log, TEXT("ta.names: %s; source %s; %d streamed nodes loaded, %d offline names, %d requests in flight, %d labels shown"),
-			S->IsEnabled() ? TEXT("on") : TEXT("off"), S->IsUsingStreamedLabels() ? TEXT("Esri Open 3D Labels (streamed)") : TEXT("offline West Bay dataset"),
+		else { S->SetMode(UTABuildingNamesService::NextMode(S->GetMode())); }
+		UE_LOG(LogTwinArchitect, Log, TEXT("ta.names: mode %s; source %s; %d streamed nodes loaded, %d offline names, %d requests in flight, %d labels shown"),
+			S->GetMode() == ETANamesMode::Off ? TEXT("off") : S->GetMode() == ETANamesMode::Smart ? TEXT("smart") : TEXT("hover"),
+			S->IsUsingStreamedLabels() ? TEXT("Esri Open 3D Labels (streamed)") : TEXT("offline West Bay dataset"),
 			S->GetLoadedNodeCount(), S->GetLocalNameCount(), S->GetRequestsInFlight(), S->GetLabelCount());
 	}));
+
