@@ -721,3 +721,6 @@ What to look at, because only PIE shows it:
 - DLSS: switched on at start in Balanced mode where the GPU supports it (log line 'DLSS: on, Balanced mode.'). Console: ta.dlss off|auto|dlaa|quality|balanced|performance|ultra.
 - FPS: when a showcase ends the log prints 'Showcase perf': average fps, 1% low, worst frame, and a line per shot. Run each showcase in PIE and send me that block. Command line for a measured run: -game -TAShowcase=showcase4_storm_story -TAProfileGPU (opens the demo, plays, logs, quits).
 - Showcase 2 now loads the real hospital (KKH-Hospital-Twin.ifc, 14,167 elements): auto-tag, a slow 3D orbit, isolate services, isolate structure, then a click on the building node in the Relationships tab. The Mapper actions wait for the import to finish.
+
+- (round 2b) The glow lines are built hidden during the first shots (no mesh-build hitch when their shot arrives); the water and drainage networks fade in on their own. Building names are off while a showcase plays (they update 5 times a second, jerky on a moving camera) and return to your own setting when it ends; a shot can use the action names on|off.
+- Mapper 3D preview: boxes smaller than a pixel or off screen are skipped before sorting, so a slow orbit of the 14,000-element hospital stays smooth.

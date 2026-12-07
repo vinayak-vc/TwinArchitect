@@ -36,9 +36,12 @@ public:
 	/** Builds the meshes. Returns the number of roads drawn. Safe to call again (it rebuilds). */
 	int32 Build(const FTATwinDataset& Data, const FGeoToWorld& GeoToWorld, const FGroundAlt& GroundAlt, bool bWater, bool bDrain);
 
-	/** Fades the lines to Target (0 = hidden, 1 = full) over Seconds. */
+	/** Fades both networks to Target (0 = hidden, 1 = full) over Seconds. */
 	void SetReveal(float Target, float Seconds);
-	float GetReveal() const { return Reveal; }
+	/** Fades one network (water or drainage) on its own: both are built once, hidden, and shown when their shot comes. */
+	void SetNetworkReveal(bool bWaterNetwork, float Target, float Seconds);
+	/** The larger of the two reveals. */
+	float GetReveal() const { return FMath::Max(Reveal, DrainReveal); }
 	int32 GetRoadsDrawn() const { return RoadsDrawn; }
 
 	/** Pure: the pulse factor (0.8..1.0) at a time. */
@@ -52,9 +55,12 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UDynamicMeshComponent>> Meshes; // 0 water halo, 1 water core, 2 drain halo, 3 drain core
 
-	float Reveal = 0.f;
+	float Reveal = 0.f;       // water network
 	float Target = 0.f;
 	float Speed = 1.f;
+	float DrainReveal = 0.f;  // drainage network
+	float DrainTarget = 0.f;
+	float DrainSpeed = 1.f;
 	float Clock = 0.f;
 	int32 RoadsDrawn = 0;
 };

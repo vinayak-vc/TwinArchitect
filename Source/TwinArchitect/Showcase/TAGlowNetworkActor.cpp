@@ -99,22 +99,32 @@ int32 ATAGlowNetworkActor::Build(const FTATwinDataset& Data, const FGeoToWorld& 
 
 void ATAGlowNetworkActor::SetReveal(float InTarget, float Seconds)
 {
-	Target = FMath::Clamp(InTarget, 0.f, 1.f);
-	Speed = Seconds > 0.f ? 1.f / Seconds : 1000.f;
+	SetNetworkReveal(true, InTarget, Seconds);
+	SetNetworkReveal(false, InTarget, Seconds);
+}
+
+void ATAGlowNetworkActor::SetNetworkReveal(bool bWaterNetwork, float InTarget, float Seconds)
+{
+	float& T = bWaterNetwork ? Target : DrainTarget;
+	float& S = bWaterNetwork ? Speed : DrainSpeed;
+	T = FMath::Clamp(InTarget, 0.f, 1.f);
+	S = Seconds > 0.f ? 1.f / Seconds : 1000.f;
 }
 
 void ATAGlowNetworkActor::ApplyColours()
 {
 	using namespace TAGlowPrivate;
 	if (Meshes.Num() < 4) { return; }
-	const float K = Reveal * PulseAt(Clock);
+	const float Pulse = PulseAt(Clock);
+	const float Reveals[4] = { Reveal, Reveal, DrainReveal, DrainReveal };
 	const FLinearColor Tints[4] = { WaterHalo, WaterCore, DrainHalo, DrainCore };
 	const float Alpha[4] = { 0.40f, 1.f, 0.40f, 1.f };
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const FLinearColor& C = Tints[i];
-		Meshes[i]->SetCustomPrimitiveDataVector4(ATAFloorPlanOverlay::ColorDataIndex, FVector4(C.R * K, C.G * K, C.B * K, Alpha[i] * Reveal));
-		Meshes[i]->SetVisibility(Reveal > 0.001f);
+		const float K = Reveals[i] * Pulse;
+		Meshes[i]->SetCustomPrimitiveDataVector4(ATAFloorPlanOverlay::ColorDataIndex, FVector4(C.R * K, C.G * K, C.B * K, Alpha[i] * Reveals[i]));
+		Meshes[i]->SetVisibility(Reveals[i] > 0.001f);
 	}
 }
 
@@ -126,5 +136,9 @@ void ATAGlowNetworkActor::Tick(float DeltaSeconds)
 	{
 		Reveal = Reveal < Target ? FMath::Min(Target, Reveal + DeltaSeconds * Speed) : FMath::Max(Target, Reveal - DeltaSeconds * Speed);
 	}
-	if (Reveal > 0.f || Target > 0.f) { ApplyColours(); }
+	if (!FMath::IsNearlyEqual(DrainReveal, DrainTarget))
+	{
+		DrainReveal = DrainReveal < DrainTarget ? FMath::Min(DrainTarget, DrainReveal + DeltaSeconds * DrainSpeed) : FMath::Max(DrainTarget, DrainReveal - DeltaSeconds * DrainSpeed);
+	}
+	if (Reveal > 0.f || Target > 0.f || DrainReveal > 0.f || DrainTarget > 0.f) { ApplyColours(); }
 }

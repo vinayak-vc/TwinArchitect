@@ -65,7 +65,8 @@ private:
 	void HandleStopped();
 	void UnbindDirector();
 	bool EnsureDataset();
-	bool BuildGlow();
+	bool BuildGlow(bool bWater, bool bDrain);
+	void PrebuildGlowFor(const FTACineScript& Script);
 	UTAShowcaseHud* EnsureHud();
 	void RefreshHud();
 	bool Tick1s(float);
@@ -79,6 +80,7 @@ private:
 	bool bPlaying = false;
 	bool bHudOn = false;
 	bool bGlowWater = false;
+	bool bGlowPrebuilt = false; // both networks are built (hidden) ahead of their shot, so no mesh build hitches the camera move
 	bool bGlowDrain = false;
 	bool bRisk = false;
 	bool bCalloutsOn = false;

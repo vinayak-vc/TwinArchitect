@@ -47,6 +47,7 @@ namespace TAShowcasePrivate
 		{ TEXT("intel"),         EArg::Word,        TEXT("open|close|height|landuse|approval|zone|bim|floors"), 0, 0, TEXT("The building intelligence view; the word picks the colouring.") },
 		{ TEXT("glow"),          EArg::Word,        TEXT("water|drain|both|off"), 0, 0, TEXT("Glowing infrastructure lines (illustrative network drawn along the real roads).") },
 		{ TEXT("hud"),           EArg::Word,        TEXT("on|off"), 0, 0, TEXT("The cinematic HUD: place, weather card, layers card, risk legend.") },
+		{ TEXT("names"),         EArg::Word,        TEXT("on|off"), 0, 0, TEXT("Building name labels on the map (off while a showcase plays unless a shot turns them on: they update 5 times a second, which looks jerky on a moving camera).") },
 		{ TEXT("toast"),         EArg::Text,        TEXT(""), 0, 0, TEXT("Shows a short message.") },
 		{ TEXT("designer"),      EArg::Text,        TEXT(""), 0, 0, TEXT("Opens the Use Case Designer with a blueprint (arg = id, for example flood_early_warning) or \"close\".") },
 		{ TEXT("designer_deploy"), EArg::None,      TEXT(""), 0, 0, TEXT("Deploys the open use case.") },

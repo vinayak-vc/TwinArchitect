@@ -20,6 +20,7 @@
 #include "Showcase/TAGlowNetworkActor.h"
 #include "Showcase/TAShowcase.h"
 #include "Twin/TABuildingIntelService.h"
+#include "Twin/TABuildingNamesService.h"
 #include "Twin/TATwinData.h"
 #include "Twin/TATwinSimService.h"
 #include "UI/TAG2Screens.h"
@@ -194,6 +195,8 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	StopHandle = Dir->OnStopped.AddUObject(this, &UTAShowcaseService::HandleStopped);
 	bPlaying = true;
 	CurrentId = FPaths::GetBaseFilename(Path);
+	PrebuildGlowFor(Script);
+	if (UTABuildingNamesService* N = World->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(false, false); } // clean cinematic picture; a shot can turn them back on
 	if (!Dir->PlayScript(Script, &Error))
 	{
 		bPlaying = false;
@@ -206,6 +209,24 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	}
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" started (%d shots)."), *CurrentId, Script.Shots.Num());
 	return true;
+}
+
+void UTAShowcaseService::PrebuildGlowFor(const FTACineScript& Script)
+{
+	bGlowPrebuilt = false;
+	bool bUsesGlow = false;
+	for (const FTACineShot& S : Script.Shots) { for (const FTACineAction& A : S.Actions) { if (A.Do.Equals(TEXT("glow"), ESearchCase::IgnoreCase) && !A.Arg.Equals(TEXT("off"), ESearchCase::IgnoreCase)) { bUsesGlow = true; } } }
+	if (!bUsesGlow) { return; }
+	// Hidden builds during the first shots, when the camera is only flying: one now (heights are requested), one later (heights have arrived).
+	for (const float Delay : { 1.5f, 14.f })
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Delay](float)
+		{
+			if (!bPlaying) { return false; }
+			if (BuildGlow(true, true)) { bGlowPrebuilt = true; }
+			return false;
+		}), Delay);
+	}
 }
 
 void UTAShowcaseService::PlayWhenReady(const FString& IdOrPath)
@@ -267,6 +288,7 @@ void UTAShowcaseService::HandleStopped()
 		FString Why;
 		if (!Execute(A, &Why)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s end: \"%s\" failed: %s"), *CurrentId, *A.Do, *Why); }
 	}
+	if (UWorld* W = GetWorld()) { if (UTABuildingNamesService* N = W->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(UTABuildingNamesService::LoadEnabledSetting(), false); } } // back to the user's own choice
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" ended."), *CurrentId);
 	const FPerfReport Perf = MakeReport(FrameSeconds, FrameShot, ShotNames);
 	if (Perf.Frames > 0)
@@ -301,7 +323,7 @@ bool UTAShowcaseService::EnsureDataset()
 	return true;
 }
 
-bool UTAShowcaseService::BuildGlow()
+bool UTAShowcaseService::BuildGlow(bool bWater, bool bDrain)
 {
 	UWorld* World = GetWorld();
 	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
@@ -323,7 +345,7 @@ bool UTAShowcaseService::BuildGlow()
 		return 0.0;
 	};
 	auto ToWorld = [Geo](const FTAGeoPoint& P) { return Geo->GeoToWorld(P); };
-	Glow->Build(*Dataset, ToWorld, GroundAlt, bGlowWater, bGlowDrain);
+	Glow->Build(*Dataset, ToWorld, GroundAlt, bWater, bDrain);
 	return true;
 }
 
@@ -539,11 +561,22 @@ bool UTAShowcaseService::Execute(const FTACineAction& A, FString* OutWhy)
 		}
 		bGlowWater = Arg == TEXT("water") || Arg == TEXT("both") || bGlowWater;
 		bGlowDrain = Arg == TEXT("drain") || Arg == TEXT("both") || bGlowDrain;
-		if (!BuildGlow()) { return Fail(TEXT("the glow lines could not be built (map or data not ready)")); }
-		Glow->SetReveal(1.f, 2.5f);
-		// The ground heights of far roads arrive a moment later: build once more so the lines sit on the terrain.
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float) { if (IsGlowOn()) { BuildGlow(); } return false; }), 4.0f);
+		if (!bGlowPrebuilt)
+		{
+			// Not built ahead (a script run by hand): build both now, and once more when the ground heights have arrived.
+			if (!BuildGlow(true, true)) { return Fail(TEXT("the glow lines could not be built (map or data not ready)")); }
+			bGlowPrebuilt = true;
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float) { if (IsGlowOn()) { BuildGlow(true, true); } return false; }), 4.0f);
+		}
+		Glow->SetNetworkReveal(true, bGlowWater ? 1.f : 0.f, 2.5f);
+		Glow->SetNetworkReveal(false, bGlowDrain ? 1.f : 0.f, 2.5f);
 		return true;
+	}
+	if (Do == TEXT("names"))
+	{
+		FTAShowcase::ParseOnOff(Arg, bOn);
+		if (UTABuildingNamesService* N = World->GetSubsystem<UTABuildingNamesService>()) { N->SetEnabled(bOn, false); return true; }
+		return Fail(TEXT("no names service"));
 	}
 	if (Do == TEXT("hud"))
 	{
