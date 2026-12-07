@@ -712,3 +712,12 @@ What to look at, because only PIE shows it:
 - Every clock the app shows is IST (UTC+05:30): the console time chip ("IST hh:mm"), project cards ("Edited ... IST"), the autosave dialog, the dashboard export and the decision brief. Stored times in files stay UTC. The sun and the day/night cycle still follow the project's own location.
 - Project location panel: type a place name (for example West Bay Doha) and press Enter or Search; up to five matches are listed; choosing one fills LAT/LNG and flies there. Needs the ArcGIS key with the Geocoding privilege; without it the panel says so.
 - Click a building (not in pick-site mode): a glass card opens top right with its name and facts (use, floors, height, footprint, source) for West Bay buildings, or the name and coordinates elsewhere. X or Esc closes it. Hover still shows only the name.
+
+## 42. Showcases, round 2 (2026-12-07)
+
+- Tower site: showcase 1 now builds at 25.3078, 51.5174 (free land 160 m from the shore, 190 m from the nearest building, on Al Corniche Road per Esri's reverse geocoder). The old site 25.3060, 51.5216 was in the sea. Test: TwinArchitect.Showcase.SiteIsFreeLand.
+- Rain: a screen-space rain overlay (rain streaks / snow flakes, two depth layers) shows from any camera height whenever the weather is rainy or snowy. Check showcases 1 (Storm shot) and 4: streaks must fall across the whole picture, not only darken it.
+- Border: the stone-like border (bloom dirt mask / vignette / lens flare) is switched off in the TA_Exposure post-process volume. Check the screen edges are clean.
+- DLSS: switched on at start in Balanced mode where the GPU supports it (log line 'DLSS: on, Balanced mode.'). Console: ta.dlss off|auto|dlaa|quality|balanced|performance|ultra.
+- FPS: when a showcase ends the log prints 'Showcase perf': average fps, 1% low, worst frame, and a line per shot. Run each showcase in PIE and send me that block. Command line for a measured run: -game -TAShowcase=showcase4_storm_story -TAProfileGPU (opens the demo, plays, logs, quits).
+- Showcase 2 now loads the real hospital (KKH-Hospital-Twin.ifc, 14,167 elements): auto-tag, a slow 3D orbit, isolate services, isolate structure, then a click on the building node in the Relationships tab. The Mapper actions wait for the import to finish.

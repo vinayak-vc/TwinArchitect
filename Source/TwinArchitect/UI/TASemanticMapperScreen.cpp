@@ -208,6 +208,12 @@ void UTASemanticMapperScreen::ActionSaveMetadata()
 
 void UTASemanticMapperScreen::ActionIsolate(int32 Category) { if (Viewer.IsValid()) { Viewer->Isolate(Category); Refresh(); } }
 void UTASemanticMapperScreen::ActionShowAll() { if (Viewer.IsValid()) { Viewer->ShowAll(); Refresh(); } }
+void UTASemanticMapperScreen::OrbitPreview(double DeltaYawDeg)
+{
+	if (!Viewer.IsValid()) { return; }
+	Viewer->Orbit(DeltaYawDeg, 0.0);
+	if (Preview) { Preview->RepaintNow(); } // only the picture: no rebuild of the screen
+}
 void UTASemanticMapperScreen::ActionFit() { if (Viewer.IsValid()) { Viewer->Fit(50.0, 900.0 / 560.0); Refresh(); } }
 
 void UTASemanticMapperScreen::ActionPlaceInTwin()

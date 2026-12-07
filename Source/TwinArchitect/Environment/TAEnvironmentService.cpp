@@ -16,7 +16,11 @@
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Core/TADlss.h"
 #include "Environment/TAPrecipitationActor.h"
+#include "Blueprint/UserWidget.h"
+#include "GameFramework/PlayerController.h"
+#include "UI/TARainOverlayWidget.h"
 #include "Geo/TAGeoSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -524,6 +528,21 @@ void UTAEnvironmentService::ApplyWeather()
 		P->SetRainDensityScale(bScenarioDriven ? ScenarioRainScale : 1.f);
 		P->SetIntensities(W.Rain, W.Snow);
 	}
+
+	// The screen-space rain: visible from any height. Only in a running game (it needs a player to own the widget).
+	if (World && World->IsGameWorld())
+	{
+		const float RainAmount = W.Rain * (bScenarioDriven ? FMath::Clamp(ScenarioRainScale, 0.3f, 1.f) : 1.f);
+		if (!RainOverlay && (RainAmount > 0.f || W.Snow > 0.f))
+		{
+			if (APlayerController* PC = World->GetFirstPlayerController())
+			{
+				RainOverlay = CreateWidget<UTARainOverlayWidget>(PC, UTARainOverlayWidget::StaticClass());
+				if (RainOverlay) { RainOverlay->AddToViewport(1); } // under the HUD (10) and the cinematic captions
+			}
+		}
+		if (RainOverlay) { RainOverlay->SetIntensities(RainAmount, W.Snow); }
+	}
 }
 
 void UTAEnvironmentService::Tick(float DeltaTime)
@@ -720,11 +739,21 @@ void UTAEnvironmentService::EnsureLightingRig()
 			V->Settings.bOverride_ColorSaturation = true;
 			V->Settings.bOverride_BloomIntensity = true;
 			V->Settings.bOverride_AmbientOcclusionIntensity = true;
+			// No lens dirt, vignette or flares: the bloom dirt mask drew a stone-like border around the picture (owner, 2026-12-07).
+			V->Settings.bOverride_BloomDirtMask = true;
+			V->Settings.BloomDirtMask = nullptr;
+			V->Settings.bOverride_BloomDirtMaskIntensity = true;
+			V->Settings.BloomDirtMaskIntensity = 0.f;
+			V->Settings.bOverride_VignetteIntensity = true;
+			V->Settings.VignetteIntensity = 0.f;
+			V->Settings.bOverride_LensFlareIntensity = true;
+			V->Settings.LensFlareIntensity = 0.f;
 			// BT-126: the selection / hover outline (a post-process material, present once Tools/CreateOutlineMaterial.py has run).
 			if (UMaterialInterface* Outline = FTAOutline::LoadOutlineMaterial())
 			{
 				V->Settings.AddBlendable(Outline, 1.f);
 			}
+			if (World->IsGameWorld()) { FTADlss::ApplyDefault(World); } // DLSS upscaling for 60 fps where the GPU supports it
 		}
 	}
 }

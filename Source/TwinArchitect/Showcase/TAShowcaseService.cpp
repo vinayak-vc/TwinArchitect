@@ -11,7 +11,11 @@
 #include "Geo/TAElevationService.h"
 #include "Geo/TAGeoSubsystem.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/App.h"
+#include "Engine/Engine.h"
+#include "Demo/TADemoPreset.h"
 #include "Misc/Paths.h"
 #include "Showcase/TAGlowNetworkActor.h"
 #include "Showcase/TAShowcase.h"
@@ -70,8 +74,75 @@ FString UTAShowcaseService::WeatherWord(ETAWeather Weather)
 	return FString();
 }
 
+void UTAShowcaseService::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	// A command-line run for measuring: -TAShowcase=<id> opens the demo project, plays that showcase, logs its frame times and quits.
+	FString AutoId;
+	if (GetWorld() && GetWorld()->IsGameWorld() && FParse::Value(FCommandLine::Get(), TEXT("-TAShowcase="), AutoId) && !AutoId.IsEmpty())
+	{
+		bProfileGpu = FParse::Param(FCommandLine::Get(), TEXT("TAProfileGPU"));
+		StartAutoRun(AutoId);
+	}
+}
+
+void UTAShowcaseService::StartAutoRun(const FString& Id)
+{
+	bAutoRun = true;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Id](float)
+	{
+		UWorld* World = GetWorld();
+		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+		UTADemoSubsystem* Demo = GI ? GI->GetSubsystem<UTADemoSubsystem>() : nullptr;
+		if (!Demo || !Demo->OpenDemo()) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase auto-run: the demo project could not be opened.")); FPlatformMisc::RequestExit(false); return false; }
+		PlayWhenReady(Id);
+		return false;
+	}), 6.0f);
+}
+
+bool UTAShowcaseService::SampleFrame(float DeltaSeconds)
+{
+	if (bPlaying && FrameSeconds.Num() < 200000)
+	{
+		const UTACameraDirector* Dir = BoundDirector.Get();
+		FrameSeconds.Add(FApp::GetDeltaTime());
+		FrameShot.Add(Dir ? FMath::Max(0, Dir->GetLastStartedShot()) : 0);
+	}
+	return true;
+}
+
+UTAShowcaseService::FPerfReport UTAShowcaseService::MakeReport(const TArray<float>& Frames, const TArray<int32>& ShotOfFrame, const TArray<FString>& Names)
+{
+	FPerfReport R;
+	R.Frames = Frames.Num();
+	if (Frames.Num() == 0) { return R; }
+	double Sum = 0.0;
+	TArray<float> Sorted = Frames;
+	for (const float F : Frames) { Sum += F; R.WorstMs = FMath::Max(R.WorstMs, F * 1000.0); if (F > 1.f / 60.f + 0.0005f) { ++R.SlowFrames; } }
+	R.AvgFps = Sum > 0.0 ? Frames.Num() / Sum : 0.0;
+	Sorted.Sort();
+	const int32 Slowest = FMath::Max(1, FMath::CeilToInt(Frames.Num() * 0.01));
+	double SlowSum = 0.0;
+	for (int32 i = Sorted.Num() - Slowest; i < Sorted.Num(); ++i) { SlowSum += Sorted[i]; }
+	R.OnePercentLowFps = SlowSum > 0.0 ? Slowest / SlowSum : 0.0;
+	TMap<int32, TArray<float>> ByShot;
+	for (int32 i = 0; i < Frames.Num(); ++i) { ByShot.FindOrAdd(ShotOfFrame.IsValidIndex(i) ? ShotOfFrame[i] : 0).Add(Frames[i]); }
+	TArray<int32> Keys;
+	ByShot.GetKeys(Keys);
+	Keys.Sort();
+	for (const int32 K : Keys)
+	{
+		double S = 0.0, W = 0.0;
+		for (const float F : ByShot[K]) { S += F; W = FMath::Max(W, (double)F); }
+		R.PerShot += FString::Printf(TEXT("  shot %d %-22s avg %5.1f fps, worst %5.0f ms\n"), K, Names.IsValidIndex(K) ? *Names[K] : TEXT("?"), S > 0.0 ? ByShot[K].Num() / S : 0.0, W * 1000.0);
+	}
+	return R;
+}
+
 void UTAShowcaseService::Deinitialize()
 {
+	FTSTicker::GetCoreTicker().RemoveTicker(SampleHandle);
+	FTSTicker::GetCoreTicker().RemoveTicker(OrbitHandle);
 	UnbindDirector();
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	FTSTicker::GetCoreTicker().RemoveTicker(PendingHandle);
@@ -113,6 +184,11 @@ bool UTAShowcaseService::Play(const FString& IdOrPath, FString* OutError)
 	EndActions = Script.EndActions;
 	ShotActions.Reset();
 	for (const FTACineShot& S : Script.Shots) { ShotActions.Add(S.Actions); }
+	ShotNames.Reset();
+	for (const FTACineShot& S : Script.Shots) { ShotNames.Add(S.Name); }
+	FrameSeconds.Reset();
+	FrameShot.Reset();
+	if (!SampleHandle.IsValid()) { SampleHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UTAShowcaseService::SampleFrame), 0.f); }
 	BoundDirector = Dir;
 	ShotHandle = Dir->OnShotEvent.AddUObject(this, &UTAShowcaseService::HandleShot);
 	StopHandle = Dir->OnStopped.AddUObject(this, &UTAShowcaseService::HandleStopped);
@@ -142,7 +218,7 @@ void UTAShowcaseService::PlayWhenReady(const FString& IdOrPath)
 		FString Error;
 		if (Play(PendingId, &Error)) { return false; }
 		const bool bWaiting = Error.Contains(TEXT("not ready")) || Error.Contains(TEXT("no camera director"));
-		if (bWaiting && ++PendingTries < 120) { return true; } // try again in half a second, for a minute
+		if (bWaiting && ++PendingTries < (bAutoRun ? 1200 : 120)) { return true; } // try again in half a second: a minute (ten when measuring)
 		if (UWorld* World = GetWorld())
 		{
 			if (UTAToastSubsystem* Toast = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTAToastSubsystem>() : nullptr)
@@ -162,6 +238,15 @@ void UTAShowcaseService::Stop()
 
 void UTAShowcaseService::HandleShot(int32 ShotIndex, bool bArrived)
 {
+	if (bProfileGpu && bArrived && GEngine && GetWorld())
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, ShotIndex](float)
+		{
+			UE_LOG(LogTwinArchitect, Log, TEXT("Showcase GPU profile at shot %d"), ShotIndex);
+			if (GEngine && GetWorld()) { GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); }
+			return false;
+		}), 2.0f);
+	}
 	if (!ShotActions.IsValidIndex(ShotIndex)) { return; }
 	for (const FTACineAction& A : ShotActions[ShotIndex])
 	{
@@ -183,6 +268,13 @@ void UTAShowcaseService::HandleStopped()
 		if (!Execute(A, &Why)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s end: \"%s\" failed: %s"), *CurrentId, *A.Do, *Why); }
 	}
 	UE_LOG(LogTwinArchitect, Log, TEXT("Showcase \"%s\" ended."), *CurrentId);
+	const FPerfReport Perf = MakeReport(FrameSeconds, FrameShot, ShotNames);
+	if (Perf.Frames > 0)
+	{
+		UE_LOG(LogTwinArchitect, Log, TEXT("Showcase perf \"%s\": %d frames, average %.1f fps, 1%% low %.1f fps, worst frame %.0f ms, %d frames slower than 16.7 ms\n%s"),
+			*CurrentId, Perf.Frames, Perf.AvgFps, Perf.OnePercentLowFps, Perf.WorstMs, Perf.SlowFrames, *Perf.PerShot);
+	}
+	if (bAutoRun) { FPlatformMisc::RequestExit(false); }
 }
 
 void UTAShowcaseService::ResetAll()
@@ -276,7 +368,7 @@ bool UTAShowcaseService::DoTower(const FTACineAction& A, FString* Why)
 	FTABuildingInstance Inst;
 	Inst.Id = FGuid::NewGuid();
 	Inst.Site = Proj->GetBuildSite();
-	if (Inst.Site.Lat == 0.0 && Inst.Site.Lon == 0.0) { Inst.Site = FTAGeoPoint{ 25.3060, 51.5216, 0.0 }; Proj->SetBuildSite(Inst.Site); }
+	if (Inst.Site.Lat == 0.0 && Inst.Site.Lon == 0.0) { Inst.Site = FTAGeoPoint{ 25.3078, 51.5174, 0.0 }; Proj->SetBuildSite(Inst.Site); }
 	Inst.Spec.Form = Form;
 	Inst.Spec.Floors = FMath::Clamp(FMath::RoundToInt(A.Value), 8, 120);
 	Inst.Spec.FloorHeight = 4.2f;
@@ -306,6 +398,18 @@ bool UTAShowcaseService::DoSim(const FString& Name, const FTACineAction& A, FStr
 	if (Name == TEXT("sim_speed")) { Sim->SetSpeed(A.Value); return true; }
 	if (Name == TEXT("sim_rain")) { Sim->SetRainfallTotal(A.Value); return true; }
 	return false;
+}
+
+void UTAShowcaseService::RunWhenModelReady(TFunction<void()> Work)
+{
+	if (Mapper && Mapper->HasModel()) { Work(); return; }
+	TSharedRef<int32> Tries = MakeShared<int32>(0);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Work, Tries](float)
+	{
+		if (!Mapper || !Mapper->IsShowing()) { return false; }
+		if (Mapper->HasModel()) { Work(); return false; }
+		return ++(*Tries) < 50; // every half a second for 25 s
+	}), 0.5f);
 }
 
 bool UTAShowcaseService::Execute(const FTACineAction& A, FString* OutWhy)
@@ -511,8 +615,37 @@ bool UTAShowcaseService::Execute(const FTACineAction& A, FString* OutWhy)
 		Mapper->ActionImport(Path);
 		return true;
 	}
-	if (Do == TEXT("mapper_tab")) { if (!Mapper) { return Fail(TEXT("the Mapper is not open")); } Mapper->SelectTab(FMath::RoundToInt(A.Value)); return true; }
-	if (Do == TEXT("mapper_autotag")) { if (!Mapper) { return Fail(TEXT("the Mapper is not open")); } Mapper->ActionRunAutoTag(); return true; }
+	// The actions below need the IFC to be read (an import runs in the background): they wait for it, up to 25 s, instead of failing.
+	if (Do == TEXT("mapper_tab") || Do == TEXT("mapper_autotag") || Do == TEXT("mapper_isolate") || Do == TEXT("mapper_orbit") || Do == TEXT("mapper_node"))
+	{
+		if (!Mapper) { return Fail(TEXT("the Mapper is not open")); }
+		const FTACineAction Copy = A;
+		RunWhenModelReady([this, Copy]()
+		{
+			if (!Mapper) { return; }
+			const FString D = Copy.Do.ToLower();
+			if (D == TEXT("mapper_tab")) { Mapper->SelectTab(FMath::RoundToInt(Copy.Value)); }
+			else if (D == TEXT("mapper_autotag")) { Mapper->ActionRunAutoTag(); }
+			else if (D == TEXT("mapper_isolate")) { const int32 C = FMath::RoundToInt(Copy.Value); if (C < 0) { Mapper->ActionShowAll(); } else { Mapper->ActionIsolate(C); } }
+			else if (D == TEXT("mapper_node")) { Mapper->SelectTab(2); if (Copy.Value >= 0.0) { Mapper->ActionSelectNode(FMath::RoundToInt(Copy.Value)); } }
+			else if (D == TEXT("mapper_orbit"))
+			{
+				const double Seconds = FMath::Clamp(Copy.Arg.IsNumeric() ? FCString::Atod(*Copy.Arg) : 6.0, 1.0, 30.0);
+				const double PerSecond = Copy.Value / Seconds;
+				OrbitLeft = Seconds;
+				FTSTicker::GetCoreTicker().RemoveTicker(OrbitHandle);
+				OrbitHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, PerSecond](float Dt)
+				{
+					if (!Mapper || !Mapper->IsShowing() || OrbitLeft <= 0.0) { return false; }
+					const double Step = FMath::Min<double>(Dt, OrbitLeft);
+					OrbitLeft -= Step;
+					Mapper->OrbitPreview(PerSecond * Step);
+					return OrbitLeft > 0.0;
+				}), 0.f);
+			}
+		});
+		return true;
+	}
 
 	if (Do == TEXT("reset"))
 	{

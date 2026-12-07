@@ -25,6 +25,7 @@ public class TwinArchitect : ModuleRules
 			"Slate",
 			"SlateCore",
 			"HTTP",
+			"DLSSBlueprint", // DLSS super resolution (the DLSS plugin): see Core/TADlss.h
 			"Json",
 			"JsonUtilities",
 			"WebSockets",

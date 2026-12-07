@@ -68,6 +68,7 @@ public:
 
 	/** Tests: the camera poses are sent here instead of a pawn (and the HUD / overlay are left alone). */
 	void SetPoseSinkForTest(TFunction<void(const FTACinePose&)> Sink) { PoseSink = MoveTemp(Sink); }
+	int32 GetLastStartedShot() const { return LastStartedShot; }
 
 private:
 	ATAMapPawn* FindPawn() const;

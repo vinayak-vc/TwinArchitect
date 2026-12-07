@@ -69,6 +69,8 @@ public:
 	/** A ray (model space) through a chart-local pixel. */
 	void MakeRay(const FVector2D& Pixel, FVector& OutOrigin, FVector& OutDir) const;
 	int32 GetBoxesDrawn() const { return BoxesDrawn; }
+	/** Repaints the picture (the camera changed without a mouse event). */
+	void RepaintNow() { Invalidate(EInvalidateWidgetReason::Paint); }
 
 	TFunction<void(int32 /*ElementIndex*/)> OnElementClicked;
 	TFunction<void()> OnViewChanged;

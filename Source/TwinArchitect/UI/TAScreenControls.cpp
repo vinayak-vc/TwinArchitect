@@ -142,6 +142,8 @@ int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		if (Behind > 0 || !Rect.bIsValid) { continue; }
 		FLinearColor Col = Cats.IsValidIndex(El.Category) ? Cats[El.Category].Colour : FLinearColor::Gray;
 		Col.A = View == ETACategoryView::Ghost ? FTAIfcViewerState::GhostOpacity : 0.85f;
+		// Sub-pixel and off-screen boxes are never drawn: leave them out before the sort (a hospital has 14,000 elements).
+		if (Rect.GetSize().X < 0.8 || Rect.GetSize().Y < 0.8 || Rect.Max.X < 0 || Rect.Max.Y < 0 || Rect.Min.X > ChartWidth || Rect.Min.Y > ChartHeight) { continue; }
 		Items.Add({ DepthSum / 8.0, Rect, Col, E == Highlight });
 	}
 	Items.Sort([](const FItem& A, const FItem& B) { return A.Depth > B.Depth; }); // far to near

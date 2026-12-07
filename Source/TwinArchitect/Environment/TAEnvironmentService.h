@@ -10,6 +10,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class AVolumetricCloud;
 class ATAPrecipitationActor;
+class UTARainOverlayWidget;
 class UMaterialInstanceDynamic;
 class UMaterialParameterCollection;
 class APostProcessVolume;
@@ -206,6 +207,8 @@ private:
 	TWeakObjectPtr<AExponentialHeightFog> HeightFog;
 	TWeakObjectPtr<AVolumetricCloud> VolumetricCloud;
 	TWeakObjectPtr<ATAPrecipitationActor> Precipitation;
+	/** Rain / snow painted across the screen so it shows from any camera height (the 3D particles only fill a small box around the camera). */
+	UPROPERTY(Transient) TObjectPtr<UTARainOverlayWidget> RainOverlay;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> CloudMID;

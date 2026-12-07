@@ -36,6 +36,10 @@ public:
 	bool IsShowing() const { return bShowing; }
 	void SelectTab(int32 InTab);
 	int32 GetTab() const { return Tab; }
+	/** True once an IFC is read (the actions that need the model wait for this). */
+	bool HasModel() const { return Model.IsValid(); }
+	/** Turns the 3D preview (the showcase orbits it slowly); repaints only the picture. */
+	void OrbitPreview(double DeltaYawDeg);
 	TFunction<void()> OnClose;
 
 	// Actions (the buttons call these; tests drive them like a click).
