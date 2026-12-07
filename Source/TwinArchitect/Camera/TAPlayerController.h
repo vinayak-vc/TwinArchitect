@@ -179,6 +179,9 @@ private:
 	void SelectBuilding(int32 BuildingIndex, const FVector& PickWorld);
 	/** F: flies the camera to the selected (else the hovered) building and centres it. */
 	void OnFocusBuildingShortcut();
+	/** The last place clicked on the map (F flies there when no building is selected). */
+	FVector LastClickWorld = FVector::ZeroVector;
+	bool bHaveClickPoint = false;
 	FVector SelectedFocusWorld = FVector::ZeroVector;
 	float SelectedFocusSizeM = 100.f;
 	FVector HoverFocusWorld = FVector::ZeroVector;

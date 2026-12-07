@@ -820,6 +820,8 @@ void ATAPlayerController::OnLeftMouseReleased()
 		if (!bFromDataset) { Info = FTABuildingInfo::FInfo(); Info.Where = GeoPoint; }
 		// The clicked building takes the amber colour; a click on anything else clears it.
 		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE, HitResult.ImpactPoint);
+		LastClickWorld = HitResult.ImpactPoint; // F flies here when the click was not on a building we have data for
+		bHaveClickPoint = true;
 		if (!BuildingInfoWidget)
 		{
 			BuildingInfoWidget = CreateWidget<UTABuildingInfoWidget>(this, UTABuildingInfoWidget::StaticClass());
@@ -1525,10 +1527,18 @@ void ATAPlayerController::SelectBuilding(int32 BuildingIndex, const FVector& Pic
 void ATAPlayerController::OnFocusBuildingShortcut()
 {
 	const bool bUseSelected = SelectedBuildingIndex != INDEX_NONE;
-	if (!bUseSelected && HoverBuildingIndex == INDEX_NONE) { return; }
 	UWorld* World = GetWorld();
 	ATAMapPawn* MapPawn = Cast<ATAMapPawn>(GetPawn());
 	if (!World || !MapPawn) { return; }
+	if (!bUseSelected && HoverBuildingIndex == INDEX_NONE)
+	{
+		// No building data under the last click: fly to the clicked point itself and centre it.
+		if (!bHaveClickPoint) { return; }
+		FVector CurT; float H = 0.f, P = -30.f, D = 0.f;
+		MapPawn->GetPose(CurT, H, P, D);
+		MapPawn->FlyToWorld(LastClickWorld, 350.f, H, -30.f, 1.4f);
+		return;
+	}
 	const FVector Target = bUseSelected ? SelectedFocusWorld : HoverFocusWorld;
 	const float SizeM = bUseSelected ? SelectedFocusSizeM : HoverFocusSizeM;
 	FVector CurTarget;
@@ -1540,6 +1550,7 @@ void ATAPlayerController::OnFocusBuildingShortcut()
 
 void ATAPlayerController::ClearBuildingSelection()
 {
+	bHaveClickPoint = false;
 	SelectedBuildingIndex = INDEX_NONE;
 	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
 }
