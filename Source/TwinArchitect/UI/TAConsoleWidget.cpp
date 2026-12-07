@@ -548,7 +548,7 @@ bool UTAConsoleWidget::PlayShowcase(const FString& Id)
 	else
 	{
 		UTADemoSubsystem* Demo = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTADemoSubsystem>() : nullptr;
-		if (!Demo || !Demo->OpenDemo())
+		if (!Demo || !Demo->OpenDemo(/*bPristine=*/true)) // a showcase always starts from the real preset (an installed copy from an older build had its buildings and roads in the sea)
 		{
 			if (UTAToastSubsystem* Toast = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTAToastSubsystem>() : nullptr) { Toast->Show(TEXT("The demo project could not be opened."), ETAToastKind::Error); }
 			return false;

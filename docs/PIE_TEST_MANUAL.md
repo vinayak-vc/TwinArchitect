@@ -734,3 +734,9 @@ What to look at, because only PIE shows it:
 - Test helpers: ta.shot <name> saves the 3D picture to Saved/QA; -TAExec="@40|ta.shot a|ta.ppv|quit" runs console commands unattended in a -game run; ta.ppv lists post-process volumes.
 
 - (round 3b, from the owner's first log: avg 26.8 fps, 1% low 1.2 fps, 2.7 s hitch at the site shot) The 'site' action called SetBuildSite, which broadcasts a Location change: the component service re-placed all 724 components and the environment re-applied itself. Showcases now use SetBuildSiteQuiet (no broadcast). While a showcase plays the map tiles' mesh colliders are switched off (no collision cooked for streamed tiles) and restored when it ends. The log now also prints 'Showcase threads': average game / render / GPU ms per shot, so the next run says which side limits the frame rate.
+
+## 44. Round 3c (2026-12-07, from the owner's second perf log)
+- Perf log 2 (avg 36.2 fps): GPU 8-12 ms per frame, GAME thread 17-50 ms: the CPU limits the frame rate, not the GPU. DLSS cannot help a CPU limit.
+- The buildings and roads in the sea (screenshot 5) were the demo project's OLD layout: Saved/Projects held a copy installed by an early build (724 components); the installer never replaced it. Layout version is now 2: an install with an older version is replaced by the bundled project (marker file DohaDemo.layout), and showcases always open the pristine bundled demo (autosave dropped).
+- New console switch for finding what costs frames, with the F10 counter on: ta.hide buildings | components | clouds | fog | sky | roads [on|off] (on = hidden). Try each during a showcase and note the fps change.
+- Not done: a 500 m load radius for the Esri 3D buildings (the SDK has no distance setting; an extent circle would reload the map as the camera moves).

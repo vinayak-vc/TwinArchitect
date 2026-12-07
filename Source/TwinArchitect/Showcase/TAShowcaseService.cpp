@@ -29,6 +29,16 @@
 #include "UI/TAG2Screens.h"
 #include "UI/TASemanticMapperScreen.h"
 #include "UI/TAFpsOverlayWidget.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/TAComponentService.h"
+#include "Components/TAComponentActor.h"
+#include "Components/TAPointComponentLayer.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "EngineUtils.h"
+#include "Engine/SkyLight.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "UI/TAShowcaseHud.h"
 #include "UI/TAToastSubsystem.h"
 #include "UI/TAUseCaseDesignerScreen.h"
@@ -124,7 +134,7 @@ void UTAShowcaseService::StartAutoRun(const FString& Id)
 		UWorld* World = GetWorld();
 		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 		UTADemoSubsystem* Demo = GI ? GI->GetSubsystem<UTADemoSubsystem>() : nullptr;
-		if (!Demo || !Demo->OpenDemo()) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase auto-run: the demo project could not be opened.")); FPlatformMisc::RequestExit(false); return false; }
+		if (!Demo || !Demo->OpenDemo(true)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase auto-run: the demo project could not be opened.")); FPlatformMisc::RequestExit(false); return false; }
 		PlayWhenReady(Id);
 		return false;
 	}), 6.0f);
@@ -794,4 +804,25 @@ static FAutoConsoleCommandWithWorldAndArgs GTAFpsCmd(
 		if (!PC) { return; }
 		if (Args.Num() >= 1) { UTAFpsOverlayWidget::Set(PC, Args[0].Equals(TEXT("on"), ESearchCase::IgnoreCase)); }
 		else { UTAFpsOverlayWidget::Toggle(PC); }
+	}));
+
+// ta.hide <part> [on|off]: switches one part of the scene off (on = hidden) so the frame-rate counter shows what it costs. Parts:
+// buildings (the Esri 3D city), components (our placed models, trees, lights), clouds, fog, sky, roads. Nothing is saved; restart restores everything.
+static FAutoConsoleCommandWithWorldAndArgs GTAHideCmd(
+	TEXT("ta.hide"),
+	TEXT("ta.hide <buildings|components|clouds|fog|sky|roads> [on|off]: hides (on, default) or shows (off) a part of the scene, to see what it costs in the fps counter."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (!World || Args.Num() == 0) { UE_LOG(LogTwinArchitect, Log, TEXT("ta.hide <buildings|components|clouds|fog|sky|roads> [on|off]")); return; }
+		const FString Part = Args[0].ToLower();
+		const bool bHide = !(Args.Num() > 1 && Args[1].Equals(TEXT("off"), ESearchCase::IgnoreCase));
+		auto HideActors = [&](auto* Tag) { using T = std::remove_pointer_t<decltype(Tag)>; for (TActorIterator<T> It(World); It; ++It) { It->SetActorHiddenInGame(bHide); } };
+		if (Part == TEXT("buildings")) { if (UTAGeoSubsystem* G = World->GetSubsystem<UTAGeoSubsystem>()) { G->SetLayerVisible(ETALayer::Buildings3D, !bHide); } }
+		else if (Part == TEXT("roads")) { if (UTAGeoSubsystem* G = World->GetSubsystem<UTAGeoSubsystem>()) { G->SetLayerVisible(ETALayer::RoadNetwork, !bHide); } }
+		else if (Part == TEXT("components")) { HideActors((ATAPointComponentLayer*)nullptr); HideActors((ATAComponentActor*)nullptr); }
+		else if (Part == TEXT("clouds")) { HideActors((AVolumetricCloud*)nullptr); }
+		else if (Part == TEXT("fog")) { HideActors((AExponentialHeightFog*)nullptr); }
+		else if (Part == TEXT("sky")) { HideActors((ASkyAtmosphere*)nullptr); }
+		else { UE_LOG(LogTwinArchitect, Log, TEXT("ta.hide: unknown part \"%s\"."), *Part); return; }
+		UE_LOG(LogTwinArchitect, Log, TEXT("ta.hide: %s %s."), *Part, bHide ? TEXT("hidden") : TEXT("shown"));
 	}));

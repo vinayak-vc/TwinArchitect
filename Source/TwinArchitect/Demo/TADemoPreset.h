@@ -33,7 +33,7 @@ class TWINARCHITECT_API FTADemoPreset
 {
 public:
 	/** Bumped when the layout or the models change in a way that should reach existing installs. */
-	static constexpr int32 Version = 1;
+	static constexpr int32 Version = 2; // 2: the layout moved onto real land (version 1 had buildings and roads in the sea); an install of version 1 is replaced
 
 	/** The map's centre of the project (also where the camera starts). */
 	static constexpr double CentreLat = 25.3060;
@@ -101,7 +101,8 @@ public:
 	bool EnsureInstalledOnce(const FString& ProjectsDir = FString());
 
 	/** Install(), then open the demo project. */
-	bool OpenDemo();
+	/** Installs (if needed) and opens the demo project. bPristine writes the bundled project over the installed copy first (and drops its autosave): showcases always start from the real preset, never from an old or edited copy. */
+	bool OpenDemo(bool bPristine = false);
 
 	/** The marker's folder (Saved/Demo unless overridden for a test). */
 	FString GetMarkerPath() const;

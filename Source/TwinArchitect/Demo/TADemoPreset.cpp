@@ -866,7 +866,12 @@ UTADemoSubsystem::FInstallResult UTADemoSubsystem::Install(const FString& Projec
 	const FString Dir = ProjectsDir.IsEmpty() ? UTAProjectSubsystem::GetProjectsDir() : ProjectsDir;
 	const FString Path = Dir / FTADemoPreset::GetProjectFileName();
 	Result.ProjectPath = Path;
-	if (bResetProject || !IFileManager::Get().FileExists(*Path))
+	// An installed project from an older layout version is replaced by the bundled one (the old layout had buildings and roads in the sea).
+	const FString LayoutMarker = FPaths::GetPath(Path) / TEXT("DohaDemo.layout");
+	FString StoredVersion;
+	FFileHelper::LoadFileToString(StoredVersion, *LayoutMarker);
+	const bool bStaleLayout = FCString::Atoi(*StoredVersion) < FTADemoPreset::Version;
+	if (bResetProject || bStaleLayout || !IFileManager::Get().FileExists(*Path))
 	{
 		FTAProjectData Data;
 		FString Text;
@@ -888,6 +893,8 @@ UTADemoSubsystem::FInstallResult UTADemoSubsystem::Install(const FString& Projec
 		else
 		{
 			Result.bProjectWritten = true;
+				FFileHelper::SaveStringToFile(FString::FromInt(FTADemoPreset::Version), *LayoutMarker);
+				IFileManager::Get().Delete(*(FPaths::GetPath(Path) / (FPaths::GetBaseFilename(Path) + TEXT(".autosave.tajson"))), false, true, true);
 		}
 	}
 
@@ -915,9 +922,14 @@ bool UTADemoSubsystem::EnsureInstalledOnce(const FString& ProjectsDir)
 	return Result.bOk;
 }
 
-bool UTADemoSubsystem::OpenDemo()
+bool UTADemoSubsystem::OpenDemo(bool bPristine)
 {
-	const FInstallResult Result = Install();
+	const FInstallResult Result = Install(FString(), bPristine);
+	if (bPristine && Result.bOk)
+	{
+		// A leftover autosave of an old session would be offered for recovery over the fresh project.
+		IFileManager::Get().Delete(*(FPaths::GetPath(Result.ProjectPath) / (FPaths::GetBaseFilename(Result.ProjectPath) + TEXT(".autosave.tajson"))), false, true, true);
+	}
 	UGameInstance* GI = GetGameInstance();
 	UTAProjectSubsystem* Project = GI ? GI->GetSubsystem<UTAProjectSubsystem>() : nullptr;
 	if (!Result.bOk || !Project)
