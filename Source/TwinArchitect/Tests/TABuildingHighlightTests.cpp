@@ -74,5 +74,18 @@ bool FTAFindIndexContainingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("inside the third"), FTABuildingInfo::FindIndexContaining(Data, { 25.3105, 51.5105, 0.0 }), 2);
 	TestEqual(TEXT("between them"), FTABuildingInfo::FindIndexContaining(Data, { 25.3050, 51.5050, 0.0 }), static_cast<int32>(INDEX_NONE));
 	TestEqual(TEXT("an empty dataset"), FTABuildingInfo::FindIndexContaining(FTATwinDataset(), { 25.3, 51.5, 0.0 }), static_cast<int32>(INDEX_NONE));
+
+	// A site polygon around a tower: the point is in both, the smaller (the tower) wins, in either order and in the info card too.
+	FTATwinDataset Nested;
+	FTATwinBuilding Site; Site.Name = TEXT("Site"); Site.FootprintAreaM2 = 8000.0;
+	Site.Footprint = { { 25.3000, 51.5000, 0.0 }, { 25.3000, 51.5020, 0.0 }, { 25.3020, 51.5020, 0.0 }, { 25.3020, 51.5000, 0.0 } };
+	FTATwinBuilding Tower; Tower.Name = TEXT("Tower"); Tower.FootprintAreaM2 = 900.0;
+	Tower.Footprint = { { 25.3008, 51.5008, 0.0 }, { 25.3008, 51.5012, 0.0 }, { 25.3012, 51.5012, 0.0 }, { 25.3012, 51.5008, 0.0 } };
+	Nested.Buildings = { Site, Tower };
+	TestEqual(TEXT("the tower beats the site polygon (site first)"), FTABuildingInfo::FindIndexContaining(Nested, { 25.3010, 51.5010, 0.0 }), 1);
+	Nested.Buildings = { Tower, Site };
+	TestEqual(TEXT("and the other way round"), FTABuildingInfo::FindIndexContaining(Nested, { 25.3010, 51.5010, 0.0 }), 0);
+	FTABuildingInfo::FInfo Info;
+	TestTrue(TEXT("the info card picks the tower too"), FTABuildingInfo::Find(Nested, { 25.3010, 51.5010, 0.0 }, 40.0, Info) && Info.Name == TEXT("Tower"));
 	return true;
 }

@@ -7,11 +7,11 @@
 namespace TAHighlightPrivate
 {
 	// Colours above 1.0 glow under the bloom. Hover: cool cyan. Selected: warm amber.
-	static const FLinearColor HoverColour(0.30f, 1.40f, 2.40f, 1.f);
-	static const FLinearColor SelectedColour(3.2f, 1.9f, 0.25f, 1.f);
-	static constexpr float HoverAlpha = 0.34f;
-	static constexpr float SelectedAlpha = 0.52f;
-	static constexpr float ShellGrowM = 0.7f;   // the shell stands a little above and outside the real building so it is never hidden inside it
+	static const FLinearColor HoverColour(0.25f, 1.7f, 3.2f, 1.f);
+	static const FLinearColor SelectedColour(4.2f, 2.3f, 0.2f, 1.f);
+	static constexpr float HoverAlpha = 0.62f;
+	static constexpr float SelectedAlpha = 0.82f;
+	static constexpr float ShellGrowM = 1.6f;   // the shell stands a little above and outside the real building so it is never hidden inside it
 	static constexpr float MaxHeightM = 400.f;
 }
 

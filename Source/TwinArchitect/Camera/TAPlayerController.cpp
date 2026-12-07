@@ -39,6 +39,7 @@
 #include "Engine/World.h"
 #include "Geo/TAGeoSubsystem.h"
 #include "Geo/TASitePinActor.h"
+#include "Camera/TAMapPawn.h"
 #include "Geo/TAElevationService.h"
 #include "Twin/TABuildingHighlightActor.h"
 #include "Twin/TABuildingInfo.h"
@@ -631,6 +632,7 @@ void ATAPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::F8, IE_Pressed, this, &ATAPlayerController::OnDecideShortcut);
 		InputComponent->BindKey(EKeys::F9, IE_Pressed, this, &ATAPlayerController::OnBuildingIntelShortcut);
 		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &ATAPlayerController::OnFpsShortcut);
+		InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ATAPlayerController::OnFocusBuildingShortcut);
 		InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ATAPlayerController::OnCameraKeyShortcut);
 		InputComponent->BindKey(EKeys::P, IE_Pressed, this, &ATAPlayerController::OnCameraPanelShortcut);
 		InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ATAPlayerController::OnCinePauseShortcut);
@@ -817,7 +819,7 @@ void ATAPlayerController::OnLeftMouseReleased()
 		const bool bFromDataset = InfoDataset.IsValid() && FTABuildingInfo::Find(*InfoDataset, GeoPoint, 40.0, Info);
 		if (!bFromDataset) { Info = FTABuildingInfo::FInfo(); Info.Where = GeoPoint; }
 		// The clicked building takes the amber colour; a click on anything else clears it.
-		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE);
+		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE, HitResult.ImpactPoint);
 		if (!BuildingInfoWidget)
 		{
 			BuildingInfoWidget = CreateWidget<UTABuildingInfoWidget>(this, UTABuildingInfoWidget::StaticClass());
@@ -1454,7 +1456,7 @@ bool ATAPlayerController::EnsureInfoDataset()
 	return InfoDataset.IsValid();
 }
 
-void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex)
+void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex, const FVector& PickWorld)
 {
 	UWorld* World = GetWorld();
 	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
@@ -1467,22 +1469,47 @@ void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex)
 	}
 	if (!BuildingHighlight) { return; }
 	const FTATwinBuilding& B = InfoDataset->Buildings[BuildingIndex];
-	// The ground under the building: from the elevation service (asked for it now; the shell appears as soon as it is known).
-	double GroundAlt = 0.0;
-	UTAElevationService* Elevation = World->GetSubsystem<UTAElevationService>();
-	if (Elevation)
+
+	// Ground: a trace straight down from just under the point that was hit (the roof or a wall of the building). It starts inside the building, so it
+	// runs through to the building's floor or the terrain under it. If that finds nothing the elevation service is the fallback.
+	double GroundZ = PickWorld.Z;
+	bool bGround = false;
 	{
-		Elevation->Request(B.Centroid.Lat, B.Centroid.Lon);
-		if (!Elevation->TryGetGroundAlt(B.Centroid.Lat, B.Centroid.Lon, GroundAlt)) { return; }
+		FHitResult Down;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(TABuildingShellGround), false);
+		if (World->LineTraceSingleByChannel(Down, PickWorld - FVector(0, 0, 100.0), PickWorld - FVector(0, 0, 150000.0), ECC_Visibility, Q)) { GroundZ = Down.ImpactPoint.Z; bGround = true; }
+	}
+	if (!bGround)
+	{
+		double Alt = 0.0;
+		UTAElevationService* Elevation = World->GetSubsystem<UTAElevationService>();
+		if (Elevation) { Elevation->Request(B.Centroid.Lat, B.Centroid.Lon); }
+		if (!Elevation || !Elevation->TryGetGroundAlt(B.Centroid.Lat, B.Centroid.Lon, Alt)) { return; }
+		GroundZ = Geo->GeoToWorld(FTAGeoPoint{ B.Centroid.Lat, B.Centroid.Lon, Alt }).Z;
 	}
 	TArray<FVector> Ring;
 	Ring.Reserve(B.Footprint.Num());
-	for (const FTAGeoPoint& P : B.Footprint) { Ring.Add(Geo->GeoToWorld(FTAGeoPoint{ P.Lat, P.Lon, GroundAlt })); }
-	const float Height = B.HeightM > 0.f ? B.HeightM : 12.f;
+	FBox Bounds(ForceInit);
+	for (const FTAGeoPoint& P : B.Footprint)
+	{
+		FVector W = Geo->GeoToWorld(FTAGeoPoint{ P.Lat, P.Lon, 0.0 });
+		W.Z = GroundZ;
+		Ring.Add(W);
+		Bounds += W;
+	}
+	// The Esri building is often taller than the OpenStreetMap data says: never draw the shell lower than the point that was hit.
+	const float DataHeight = B.HeightM > 0.f ? B.HeightM : 12.f;
+	const float Height = FMath::Max(DataHeight, static_cast<float>((PickWorld.Z - GroundZ) / 100.0) + 2.f);
 	BuildingHighlight->Show(static_cast<ATABuildingHighlightActor::ESlot>(Slot), B.Id.IsEmpty() ? FString::FromInt(BuildingIndex) : B.Id, Ring, Height);
+
+	const FVector Centre = Bounds.GetCenter();
+	const FVector Focus(Centre.X, Centre.Y, GroundZ + Height * 100.0 * 0.4);
+	const float SizeM = static_cast<float>(FMath::Max(Bounds.GetSize().X, Bounds.GetSize().Y) / 100.0);
+	if (Slot == 1) { SelectedFocusWorld = Focus; SelectedFocusSizeM = FMath::Max(SizeM, Height * 0.6f); }
+	else { HoverFocusWorld = Focus; HoverFocusSizeM = FMath::Max(SizeM, Height * 0.6f); }
 }
 
-void ATAPlayerController::SelectBuilding(int32 BuildingIndex)
+void ATAPlayerController::SelectBuilding(int32 BuildingIndex, const FVector& PickWorld)
 {
 	SelectedBuildingIndex = BuildingIndex;
 	if (BuildingIndex == INDEX_NONE)
@@ -1492,7 +1519,23 @@ void ATAPlayerController::SelectBuilding(int32 BuildingIndex)
 	}
 	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); } // the selection replaces the hover shell
 	HoverBuildingIndex = INDEX_NONE;
-	ShowBuildingShell(1, BuildingIndex);
+	ShowBuildingShell(1, BuildingIndex, PickWorld);
+}
+
+void ATAPlayerController::OnFocusBuildingShortcut()
+{
+	const bool bUseSelected = SelectedBuildingIndex != INDEX_NONE;
+	if (!bUseSelected && HoverBuildingIndex == INDEX_NONE) { return; }
+	UWorld* World = GetWorld();
+	ATAMapPawn* MapPawn = Cast<ATAMapPawn>(GetPawn());
+	if (!World || !MapPawn) { return; }
+	const FVector Target = bUseSelected ? SelectedFocusWorld : HoverFocusWorld;
+	const float SizeM = bUseSelected ? SelectedFocusSizeM : HoverFocusSizeM;
+	FVector CurTarget;
+	float Heading = 0.f, Pitch = -30.f, Dist = 0.f;
+	MapPawn->GetPose(CurTarget, Heading, Pitch, Dist);
+	const float DistanceM = FMath::Clamp(SizeM * 2.2f, 140.f, 1200.f);
+	MapPawn->FlyToWorld(Target, DistanceM, Heading, -28.f, 1.4f); // keeps the way you are looking, comes in close and centres the building
 }
 
 void ATAPlayerController::ClearBuildingSelection()
@@ -1533,10 +1576,10 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	if (Index != HoverBuildingIndex)
 	{
 		HoverBuildingIndex = Index;
-		ShowBuildingShell(0, Index); // returns without showing while the ground height is still unknown: the next pass tries again
+		ShowBuildingShell(0, Index, Hit.ImpactPoint);
 	}
 	else if (BuildingHighlight && !BuildingHighlight->IsShown(ATABuildingHighlightActor::ESlot::Hover))
 	{
-		ShowBuildingShell(0, Index);
+		ShowBuildingShell(0, Index, Hit.ImpactPoint);
 	}
 }

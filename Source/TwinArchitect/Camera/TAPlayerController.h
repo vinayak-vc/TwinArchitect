@@ -174,8 +174,15 @@ private:
 	int32 SelectedBuildingIndex = INDEX_NONE;
 	bool EnsureInfoDataset();
 	void UpdateBuildingHover(UWorld* World);
-	void ShowBuildingShell(int32 Slot, int32 BuildingIndex);
-	void SelectBuilding(int32 BuildingIndex);
+	/** Draws the shell of a building: the ground under it and its height come from the point the mouse hit (a trace down from there), so no map data has to be known first. */
+	void ShowBuildingShell(int32 Slot, int32 BuildingIndex, const FVector& PickWorld);
+	void SelectBuilding(int32 BuildingIndex, const FVector& PickWorld);
+	/** F: flies the camera to the selected (else the hovered) building and centres it. */
+	void OnFocusBuildingShortcut();
+	FVector SelectedFocusWorld = FVector::ZeroVector;
+	float SelectedFocusSizeM = 100.f;
+	FVector HoverFocusWorld = FVector::ZeroVector;
+	float HoverFocusSizeM = 100.f;
 	void ClearBuildingSelection();
 	float HoverTraceAccum = 0.f;
 	TWeakObjectPtr<class UTAFloorComponent> HoveredFloor;

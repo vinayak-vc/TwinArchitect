@@ -25,9 +25,17 @@ bool FTABuildingInfo::Find(const FTATwinDataset& Data, const FTAGeoPoint& Point,
 {
 	const FTATwinBuilding* Best = nullptr;
 	double BestD = MaxM;
+	double BestArea = TNumericLimits<double>::Max();
 	for (const FTATwinBuilding& B : Data.Buildings)
 	{
-		if (PointInRing(B.Footprint, Point)) { Best = &B; BestD = 0.0; break; }
+		if (PointInRing(B.Footprint, Point))
+		{
+			// Several footprints can hold the point (a site polygon around a tower, a podium under it): the smallest one is the most specific building.
+			const double Area = B.FootprintAreaM2 > 0.0 ? B.FootprintAreaM2 : 1.0e9;
+			if (BestD > 0.0 || Area < BestArea) { Best = &B; BestD = 0.0; BestArea = Area; }
+			continue;
+		}
+		if (BestD <= 0.0) { continue; }
 		const double D = DistanceM(B.Centroid, Point);
 		if (D < BestD) { BestD = D; Best = &B; }
 	}
@@ -47,6 +55,8 @@ bool FTABuildingInfo::Find(const FTATwinDataset& Data, const FTAGeoPoint& Point,
 
 int32 FTABuildingInfo::FindIndexContaining(const FTATwinDataset& Data, const FTAGeoPoint& Point)
 {
+	int32 Best = INDEX_NONE;
+	double BestArea = TNumericLimits<double>::Max();
 	for (int32 i = 0; i < Data.Buildings.Num(); ++i)
 	{
 		const TArray<FTAGeoPoint>& Ring = Data.Buildings[i].Footprint;
@@ -54,9 +64,11 @@ int32 FTABuildingInfo::FindIndexContaining(const FTATwinDataset& Data, const FTA
 		double MinLat = Ring[0].Lat, MaxLat = MinLat, MinLon = Ring[0].Lon, MaxLon = MinLon;
 		for (const FTAGeoPoint& P : Ring) { MinLat = FMath::Min(MinLat, P.Lat); MaxLat = FMath::Max(MaxLat, P.Lat); MinLon = FMath::Min(MinLon, P.Lon); MaxLon = FMath::Max(MaxLon, P.Lon); }
 		if (Point.Lat < MinLat || Point.Lat > MaxLat || Point.Lon < MinLon || Point.Lon > MaxLon) { continue; }
-		if (PointInRing(Ring, Point)) { return i; }
+		if (!PointInRing(Ring, Point)) { continue; }
+		const double Area = Data.Buildings[i].FootprintAreaM2 > 0.0 ? Data.Buildings[i].FootprintAreaM2 : 1.0e9;
+		if (Best == INDEX_NONE || Area < BestArea) { Best = i; BestArea = Area; } // the smallest footprint is the most specific building
 	}
-	return INDEX_NONE;
+	return Best;
 }
 
 FString FTABuildingInfo::Title(const FInfo& Info, const FString& LabelName, bool bFromDataset)

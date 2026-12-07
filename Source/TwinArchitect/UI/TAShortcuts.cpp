@@ -27,6 +27,7 @@ const TArray<FTAShortcut>& FTAShortcuts::All()
 		{ TEXT("Flood simulation"), TEXT("F7"), TEXT("Open the insights drawer") },
 		{ TEXT("Flood simulation"), TEXT("F8"), TEXT("Open the decide step") },
 		{ TEXT("Flood simulation"), TEXT("F9"), TEXT("Open building intelligence") },
+		{ TEXT("Camera"), TEXT("F"), TEXT("Fly to the selected (or hovered) building and centre it") },
 		{ TEXT("Camera"), TEXT("K"), TEXT("Add a camera path keyframe at this view") },
 		{ TEXT("Camera"), TEXT("P"), TEXT("Show or hide the camera paths panel") },
 		{ TEXT("Camera"), TEXT("F5"), TEXT("Play or stop the camera tour") },
