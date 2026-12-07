@@ -1,4 +1,5 @@
 #include "Geo/TAGeoSubsystem.h"
+#include "ArcGISMapsSDK/API/Unreal/ArcGISException.h"
 #include "ArcGISMapsSDK/BlueprintNodes/GameEngine/Geometry/ArcGISGeometryEngine.h"
 #include "ArcGISMapsSDK/BlueprintNodes/GameEngine/Geometry/ArcGISSpatialReference.h"
 #include "UI/TAToastSubsystem.h"
@@ -98,13 +99,22 @@ int32 UTAGeoSubsystem::ClassifyHit(const FHitResult& Hit)
 	if (!Comp || !MapComp || Hit.FaceIndex < 0) { return 0; }
 	for (auto It = HitClassCache.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 	if (const int32* Known = HitClassCache.Find(Comp)) { return *Known; }
+	// The SDK throws when the tile has no layer of its own (terrain and imagery tiles are not layers): that crashed the editor on a hover. A tile that
+	// throws is "unknown" (0): the shape of the mesh decides then (a terrain tile is wide and flat, a building is not). Kept per tile either way.
 	int32 Result = 0;
-	const FArcGISRaycastHit RH = MapComp->GetArcGISRaycastHit(Hit);
-	if (RH.Layer)
+	try
 	{
-		const FString Name = RH.Layer->GetName();
-		Result = Name.Equals(TEXT("Buildings3D"), ESearchCase::IgnoreCase) ? 1 : 2;
+		const FArcGISRaycastHit RH = MapComp->GetArcGISRaycastHit(Hit);
+		if (RH.Layer)
+		{
+			const FString Name = RH.Layer->GetName();
+			Result = Name.Equals(TEXT("Buildings3D"), ESearchCase::IgnoreCase) ? 1 : 2;
+		}
+		else { Result = 0; }
 	}
+	catch (const Esri::Unreal::ArcGISException&) { Result = 0; }
+	catch (const std::exception&) { Result = 0; }
+	catch (...) { Result = 0; }
 	HitClassCache.Add(Comp, Result);
 	return Result;
 }
