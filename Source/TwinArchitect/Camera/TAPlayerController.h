@@ -166,6 +166,17 @@ private:
 	FVector CachedHover = FVector::ZeroVector;
 	bool bHaveCachedHover = false;
 	void DrawSitePickPreview(UWorld* World) const;
+
+	/** The colour feedback on buildings: hover (cyan) and selected (amber) shells with an elastic pop, drawn over the footprint from the West Bay data. */
+	UPROPERTY(Transient)
+	TObjectPtr<class ATABuildingHighlightActor> BuildingHighlight;
+	int32 HoverBuildingIndex = INDEX_NONE;
+	int32 SelectedBuildingIndex = INDEX_NONE;
+	bool EnsureInfoDataset();
+	void UpdateBuildingHover(UWorld* World);
+	void ShowBuildingShell(int32 Slot, int32 BuildingIndex);
+	void SelectBuilding(int32 BuildingIndex);
+	void ClearBuildingSelection();
 	float HoverTraceAccum = 0.f;
 	TWeakObjectPtr<class UTAFloorComponent> HoveredFloor;
 

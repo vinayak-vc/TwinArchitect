@@ -101,4 +101,4 @@ void UTABuildingInfoWidget::HideInfo()
 	bShowing = false;
 }
 
-void UTABuildingInfoWidget::OnCloseClicked() { HideInfo(); }
+void UTABuildingInfoWidget::OnCloseClicked() { HideInfo(); if (OnClosed) { OnClosed(); } }

@@ -329,7 +329,11 @@ void UTAShowcaseService::HandleShot(int32 ShotIndex, bool bArrived)
 	{
 		if (A.bOnArrive != bArrived) { continue; }
 		FString Why;
-		if (!Execute(A, &Why)) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s shot %d: \"%s\" failed: %s"), *CurrentId, ShotIndex, *A.Do, *Why); }
+		const double T0 = FPlatformTime::Seconds();
+		const bool bDone = Execute(A, &Why);
+		const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+		if (!bDone) { UE_LOG(LogTwinArchitect, Warning, TEXT("Showcase %s shot %d: \"%s\" failed: %s"), *CurrentId, ShotIndex, *A.Do, *Why); }
+		if (Ms > 30.0) { UE_LOG(LogTwinArchitect, Log, TEXT("Showcase %s shot %d: action \"%s\" took %.0f ms (a hitch of that size)."), *CurrentId, ShotIndex, *A.Do, Ms); }
 	}
 }
 

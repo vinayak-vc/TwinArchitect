@@ -20,6 +20,8 @@ public:
 	void ShowInfo(const FString& Title, const TArray<TPair<FString, FString>>& Rows);
 	void HideInfo();
 	bool IsShowing() const { return bShowing; }
+	/** Called when the card is closed with the X button (the building colour is cleared then). */
+	TFunction<void()> OnClosed;
 	const FString& GetTitle() const { return TitleText; }
 	int32 GetRowCount() const { return RowCount; }
 

@@ -39,6 +39,8 @@
 #include "Engine/World.h"
 #include "Geo/TAGeoSubsystem.h"
 #include "Geo/TASitePinActor.h"
+#include "Geo/TAElevationService.h"
+#include "Twin/TABuildingHighlightActor.h"
 #include "Twin/TABuildingInfo.h"
 #include "UI/TABuildingInfoWidget.h"
 #include "UI/TAColorPickerWidget.h"
@@ -208,6 +210,8 @@ void ATAPlayerController::PlayerTick(float DeltaTime)
 			NewHover->SetHoveredHighlight(true);
 		}
 	}
+
+	UpdateBuildingHover(World);
 
 	if ((bDrawModeActive && DrawTool && DrawTool->IsActive()) || bPickingSite)
 	{
@@ -808,20 +812,20 @@ void ATAPlayerController::OnLeftMouseReleased()
 		const bool bNamed = NamesSvc && NamesSvc->FindNameNear(HitResult.ImpactPoint, 60.0, Name);
 
 		// The West Bay dataset holds the real facts (OpenStreetMap); it is read once, on the first click.
-		if (!InfoDataset.IsValid() && !bInfoDatasetTried)
-		{
-			bInfoDatasetTried = true;
-			TSharedPtr<FTATwinDataset> Loaded = MakeShared<FTATwinDataset>();
-			FString LoadError;
-			if (FTATwinData::LoadArea(FTATwinData::GetDefaultDir(), TEXT("westbay"), *Loaded, LoadError)) { InfoDataset = Loaded; }
-		}
+		EnsureInfoDataset();
 		FTABuildingInfo::FInfo Info;
 		const bool bFromDataset = InfoDataset.IsValid() && FTABuildingInfo::Find(*InfoDataset, GeoPoint, 40.0, Info);
 		if (!bFromDataset) { Info = FTABuildingInfo::FInfo(); Info.Where = GeoPoint; }
+		// The clicked building takes the amber colour; a click on anything else clears it.
+		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE);
 		if (!BuildingInfoWidget)
 		{
 			BuildingInfoWidget = CreateWidget<UTABuildingInfoWidget>(this, UTABuildingInfoWidget::StaticClass());
-			if (BuildingInfoWidget) { BuildingInfoWidget->AddToViewport(12); }
+			if (BuildingInfoWidget)
+			{
+				BuildingInfoWidget->AddToViewport(12);
+				BuildingInfoWidget->OnClosed = [WeakThis = TWeakObjectPtr<ATAPlayerController>(this)]() { if (ATAPlayerController* Self = WeakThis.Get()) { Self->ClearBuildingSelection(); } };
+			}
 		}
 		if (BuildingInfoWidget)
 		{
@@ -997,7 +1001,7 @@ void ATAPlayerController::OnFpsShortcut() { UTAFpsOverlayWidget::Toggle(this); }
 void ATAPlayerController::OnEscapeShortcut()
 {
 	if (bPickingSite) { CancelPickSite(); return; } // Esc leaves the pick-site mode first
-	if (BuildingInfoWidget && BuildingInfoWidget->IsShowing()) { BuildingInfoWidget->HideInfo(); return; }
+	if (BuildingInfoWidget && BuildingInfoWidget->IsShowing()) { BuildingInfoWidget->HideInfo(); ClearBuildingSelection(); return; }
 	if (ShortcutsOverlay && ShortcutsOverlay->IsShowing())
 	{
 		ShortcutsOverlay->Hide();
@@ -1433,3 +1437,106 @@ static FAutoConsoleCommandWithWorldAndArgs GTADrawCmd(
 		}
 		UE_LOG(LogTwinArchitect, Log, TEXT("ta.draw %s"), Arg.IsEmpty() ? TEXT("polygon") : *Arg);
 	}));
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Building colour feedback
+// ---------------------------------------------------------------------------------------------------------------------
+
+bool ATAPlayerController::EnsureInfoDataset()
+{
+	if (InfoDataset.IsValid()) { return true; }
+	if (bInfoDatasetTried) { return false; }
+	bInfoDatasetTried = true;
+	TSharedPtr<FTATwinDataset> Loaded = MakeShared<FTATwinDataset>();
+	FString LoadError;
+	if (FTATwinData::LoadArea(FTATwinData::GetDefaultDir(), TEXT("westbay"), *Loaded, LoadError)) { InfoDataset = Loaded; }
+	return InfoDataset.IsValid();
+}
+
+void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex)
+{
+	UWorld* World = GetWorld();
+	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
+	if (!Geo || !InfoDataset.IsValid() || !InfoDataset->Buildings.IsValidIndex(BuildingIndex)) { return; }
+	if (!BuildingHighlight)
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		BuildingHighlight = World->SpawnActor<ATABuildingHighlightActor>(ATABuildingHighlightActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	}
+	if (!BuildingHighlight) { return; }
+	const FTATwinBuilding& B = InfoDataset->Buildings[BuildingIndex];
+	// The ground under the building: from the elevation service (asked for it now; the shell appears as soon as it is known).
+	double GroundAlt = 0.0;
+	UTAElevationService* Elevation = World->GetSubsystem<UTAElevationService>();
+	if (Elevation)
+	{
+		Elevation->Request(B.Centroid.Lat, B.Centroid.Lon);
+		if (!Elevation->TryGetGroundAlt(B.Centroid.Lat, B.Centroid.Lon, GroundAlt)) { return; }
+	}
+	TArray<FVector> Ring;
+	Ring.Reserve(B.Footprint.Num());
+	for (const FTAGeoPoint& P : B.Footprint) { Ring.Add(Geo->GeoToWorld(FTAGeoPoint{ P.Lat, P.Lon, GroundAlt })); }
+	const float Height = B.HeightM > 0.f ? B.HeightM : 12.f;
+	BuildingHighlight->Show(static_cast<ATABuildingHighlightActor::ESlot>(Slot), B.Id.IsEmpty() ? FString::FromInt(BuildingIndex) : B.Id, Ring, Height);
+}
+
+void ATAPlayerController::SelectBuilding(int32 BuildingIndex)
+{
+	SelectedBuildingIndex = BuildingIndex;
+	if (BuildingIndex == INDEX_NONE)
+	{
+		if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
+		return;
+	}
+	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); } // the selection replaces the hover shell
+	HoverBuildingIndex = INDEX_NONE;
+	ShowBuildingShell(1, BuildingIndex);
+}
+
+void ATAPlayerController::ClearBuildingSelection()
+{
+	SelectedBuildingIndex = INDEX_NONE;
+	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
+}
+
+void ATAPlayerController::UpdateBuildingHover(UWorld* World)
+{
+	auto ClearHover = [this]()
+	{
+		if (HoverBuildingIndex != INDEX_NONE && BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); }
+		HoverBuildingIndex = INDEX_NONE;
+	};
+	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
+	const UTACameraDirector* Director = World ? World->GetSubsystem<UTACameraDirector>() : nullptr;
+	const bool bBusy = bDrawModeActive || bPickingSite || IsInputKeyDown(EKeys::LeftMouseButton) || IsInputKeyDown(EKeys::RightMouseButton) || IsInputKeyDown(EKeys::MiddleMouseButton)
+		|| (Director && Director->IsPlaying());
+	if (!Geo || bBusy || !Geo->IsMapReady() || !EnsureInfoDataset()) { ClearHover(); return; }
+
+	FVector2D Mouse;
+	if (!GetMousePosition(Mouse.X, Mouse.Y)) { ClearHover(); return; }
+	int32 SizeX = 0, SizeY = 0;
+	GetViewportSize(SizeX, SizeY);
+	const float Scale = FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), 0.1f);
+	// Not over the panels and bars (the same areas the building names keep clear).
+	const FVector2D MouseSlate = Mouse / Scale;
+	for (const FBox2D& R : FTABuildingNames::UiBlockedRects(FVector2D(SizeX, SizeY) / Scale))
+	{
+		if (R.IsInside(MouseSlate)) { ClearHover(); return; }
+	}
+	FTAGeoPoint GeoPt;
+	FHitResult Hit;
+	if (!Geo->PickGeo(Mouse, GeoPt, Hit)) { ClearHover(); return; }
+	const int32 Index = FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPt);
+	if (Index == INDEX_NONE || Index == SelectedBuildingIndex) { ClearHover(); return; }
+	if (Index != HoverBuildingIndex)
+	{
+		HoverBuildingIndex = Index;
+		ShowBuildingShell(0, Index); // returns without showing while the ground height is still unknown: the next pass tries again
+	}
+	else if (BuildingHighlight && !BuildingHighlight->IsShown(ATABuildingHighlightActor::ESlot::Hover))
+	{
+		ShowBuildingShell(0, Index);
+	}
+}

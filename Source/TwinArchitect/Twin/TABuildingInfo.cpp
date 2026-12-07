@@ -45,6 +45,20 @@ bool FTABuildingInfo::Find(const FTATwinDataset& Data, const FTAGeoPoint& Point,
 	return true;
 }
 
+int32 FTABuildingInfo::FindIndexContaining(const FTATwinDataset& Data, const FTAGeoPoint& Point)
+{
+	for (int32 i = 0; i < Data.Buildings.Num(); ++i)
+	{
+		const TArray<FTAGeoPoint>& Ring = Data.Buildings[i].Footprint;
+		if (Ring.Num() < 3) { continue; }
+		double MinLat = Ring[0].Lat, MaxLat = MinLat, MinLon = Ring[0].Lon, MaxLon = MinLon;
+		for (const FTAGeoPoint& P : Ring) { MinLat = FMath::Min(MinLat, P.Lat); MaxLat = FMath::Max(MaxLat, P.Lat); MinLon = FMath::Min(MinLon, P.Lon); MaxLon = FMath::Max(MaxLon, P.Lon); }
+		if (Point.Lat < MinLat || Point.Lat > MaxLat || Point.Lon < MinLon || Point.Lon > MaxLon) { continue; }
+		if (PointInRing(Ring, Point)) { return i; }
+	}
+	return INDEX_NONE;
+}
+
 FString FTABuildingInfo::Title(const FInfo& Info, const FString& LabelName, bool bFromDataset)
 {
 	if (bFromDataset && !Info.Name.TrimStartAndEnd().IsEmpty()) { return Info.Name.TrimStartAndEnd(); }

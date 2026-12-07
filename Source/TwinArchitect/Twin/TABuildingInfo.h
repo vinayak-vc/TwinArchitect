@@ -28,6 +28,8 @@ struct TWINARCHITECT_API FTABuildingInfo
 	static bool Find(const FTATwinDataset& Data, const FTAGeoPoint& Point, double MaxM, FInfo& Out);
 	/** Ground distance between two points in metres (equirectangular: exact enough at city scale). */
 	static double DistanceM(const FTAGeoPoint& A, const FTAGeoPoint& B);
+	/** Index of the dataset building whose footprint holds the point (bounding-box test first, so it is cheap enough to run while the mouse moves); INDEX_NONE if none. */
+	static int32 FindIndexContaining(const FTATwinDataset& Data, const FTAGeoPoint& Point);
 	static bool PointInRing(const TArray<FTAGeoPoint>& Ring, const FTAGeoPoint& P);
 	/** The card's rows as label / value pairs. A dataset building lists its attributes; anything else lists the coordinates and says why there is no more. */
 	static TArray<TPair<FString, FString>> BuildRows(const FInfo& Info, bool bHaveName);

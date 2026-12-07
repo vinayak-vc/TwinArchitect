@@ -124,6 +124,19 @@ int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	TArray<FItem> Items;
 	Items.Reserve(FMath::Min(M.Elements.Num(), 20000));
 	const TArray<FTAIfcCategoryDef>& Cats = FTAIfcCategories::GetAll();
+	// The camera is worked out ONCE per paint (it used to be recomputed for every one of the 8 corners of every element: 100,000 times a frame for the hospital).
+	FVector CamPos, CamFwd, CamRight, CamUp;
+	Basis(CamPos, CamFwd, CamRight, CamUp);
+	const FTAIfcViewerState::FTransformPanel Panel = Viewer->GetTransformPanel();
+	const double Focal = ChartHeight * 0.5 / FMath::Tan(FMath::DegreesToRadians(VerticalFovDeg * 0.5));
+	auto ProjectFast = [&](const FVector& PModel, FVector2D& OutPx, double& OutD) -> bool
+	{
+		const FVector Rel = PModel * Panel.Scale + Panel.Location - CamPos;
+		OutD = FVector::DotProduct(Rel, CamFwd);
+		if (OutD < 0.05) { return false; }
+		OutPx = FVector2D(ChartWidth * 0.5 + FVector::DotProduct(Rel, CamRight) / OutD * Focal, ChartHeight * 0.5 - FVector::DotProduct(Rel, CamUp) / OutD * Focal);
+		return true;
+	};
 	for (int32 E = 0; E < M.Elements.Num() && Items.Num() < 20000; ++E)
 	{
 		const FTAIfcElement& El = M.Elements[E];
@@ -137,7 +150,7 @@ int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		for (int32 C = 0; C < 8; ++C)
 		{
 			FVector2D Px; double D = 0.0;
-			if (!Project(FVector((C & 1) ? Max.X : Min.X, (C & 2) ? Max.Y : Min.Y, (C & 4) ? Max.Z : Min.Z), Px, D)) { ++Behind; continue; }
+			if (!ProjectFast(FVector((C & 1) ? Max.X : Min.X, (C & 2) ? Max.Y : Min.Y, (C & 4) ? Max.Z : Min.Z), Px, D)) { ++Behind; continue; }
 			Rect += Px; DepthSum += D;
 		}
 		if (Behind > 0 || !Rect.bIsValid) { continue; }
@@ -146,6 +159,12 @@ int32 UTAIfcPreviewView::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		// Sub-pixel and off-screen boxes are never drawn: leave them out before the sort (a hospital has 14,000 elements).
 		if (Rect.GetSize().X < 0.8 || Rect.GetSize().Y < 0.8 || Rect.Max.X < 0 || Rect.Max.Y < 0 || Rect.Min.X > ChartWidth || Rect.Min.Y > ChartHeight) { continue; }
 		Items.Add({ DepthSum / 8.0, Rect, Col, E == Highlight });
+	}
+	// At most 5000 boxes are drawn: the biggest on screen (the rest are a few pixels each and only cost a frame their time).
+	if (Items.Num() > 5000)
+	{
+		Items.Sort([](const FItem& A, const FItem& B) { return A.Rect.GetSize().X * A.Rect.GetSize().Y > B.Rect.GetSize().X * B.Rect.GetSize().Y; });
+		Items.SetNum(5000);
 	}
 	Items.Sort([](const FItem& A, const FItem& B) { return A.Depth > B.Depth; }); // far to near
 	for (const FItem& It : Items)
