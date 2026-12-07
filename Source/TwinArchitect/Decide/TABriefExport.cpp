@@ -1,4 +1,5 @@
 #include "Decide/TABriefExport.h"
+#include "Core/TATime.h"
 #include "AI/TAAppGateway.h"
 #include "Dom/JsonValue.h"
 #include "Core/TALog.h"
@@ -135,8 +136,8 @@ FString FTABriefExport::BriefToMarkdown(const FTAAgencyBrief& B)
 	FString Md;
 	Md += FString::Printf(TEXT("# %s - flood brief\n\n"), *B.AgencyName);
 	Md += FString::Printf(TEXT("> %s\n\n"), *FTAAgencyBrief::SimulationLabel());
-	Md += FString::Printf(TEXT("**Severity:** %s%s  \n**Run:** %s (%s)  \n**Created (UTC):** %s\n\n"), FTAAgencyBrief::SeverityLabel(B.Severity),
-		B.bDraftAgency ? TEXT(" (draft agency definition)") : TEXT(""), *B.RunLabel, *B.RunId, *B.CreatedUtc.ToIso8601());
+	Md += FString::Printf(TEXT("**Severity:** %s%s  \n**Run:** %s (%s)  \n**Created (IST):** %s\n\n"), FTAAgencyBrief::SeverityLabel(B.Severity),
+		B.bDraftAgency ? TEXT(" (draft agency definition)") : TEXT(""), *B.RunLabel, *B.RunId, *TATime::FormatIst(B.CreatedUtc, TEXT("%Y-%m-%d %H:%M:%S")));
 	Md += FString::Printf(TEXT("## Action\n\n%s\n\n## Key figures\n\n"), *B.Action);
 	for (const FTABriefKpi& K : B.Kpis) { Md += FString::Printf(TEXT("- **%s:** %s\n"), *K.Caption, *K.ValueText); }
 	for (const TPair<FString, TArray<FTABriefEntity>>& L : B.Lists)

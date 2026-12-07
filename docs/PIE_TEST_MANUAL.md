@@ -706,3 +706,9 @@ What to look at, because only PIE shows it:
 - Load KKH-PSHSC_HospitalTwin_00_Complete.ifc (D:/GISProject/Hospital Twin.../IFC). 3D Model tab: the model must sit in the middle of the picture, and orbit around the building (not drift away). Left drag orbits, right or middle drag (or Shift + left drag) pans, wheel zooms, Fit re-centres, a left click selects an element and shows its details.
 - Relationships tab: the graph fills and centres the canvas on a dark background; nodes are labelled pills. Click any pill to focus it (click again to clear); click a line to inspect it.
 - Automated: TwinArchitect.Hospital.AllFilesRead and TwinArchitect.Hospital.MapperFlow (skip when the files are not on this PC).
+
+## 41. IST clock, place search, building info card (2026-12-07)
+
+- Every clock the app shows is IST (UTC+05:30): the console time chip ("IST hh:mm"), project cards ("Edited ... IST"), the autosave dialog, the dashboard export and the decision brief. Stored times in files stay UTC. The sun and the day/night cycle still follow the project's own location.
+- Project location panel: type a place name (for example West Bay Doha) and press Enter or Search; up to five matches are listed; choosing one fills LAT/LNG and flies there. Needs the ArcGIS key with the Geocoding privilege; without it the panel says so.
+- Click a building (not in pick-site mode): a glass card opens top right with its name and facts (use, floors, height, footprint, source) for West Bay buildings, or the name and coordinates elsewhere. X or Esc closes it. Hover still shows only the name.

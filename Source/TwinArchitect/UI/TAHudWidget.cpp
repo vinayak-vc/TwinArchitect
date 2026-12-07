@@ -1,4 +1,5 @@
 #include "UI/TAHudWidget.h"
+#include "Core/TATime.h"
 #include "UI/TAGuideBar.h"
 #include "UI/TAPanelLayers.h"
 #include "UI/TAPanelModels.h"
@@ -559,7 +560,7 @@ void UTAHudWidget::OfferAutosaveRecovery()
 	TWeakObjectPtr<UTAHudWidget> WeakThis(this);
 	ConfirmDialog->ShowDialog(
 		FText::FromString(TEXT("Recover unsaved changes?")),
-		FText::FromString(FString::Printf(TEXT("An autosave from %s (UTC) is newer than the last save."), *When.ToString(TEXT("%Y-%m-%d %H:%M")))),
+		FText::FromString(FString::Printf(TEXT("An autosave from %s IST is newer than the last save."), *TATime::FormatIst(When, TEXT("%Y-%m-%d %H:%M")))),
 		Labels,
 		[WeakThis, AutoPath](int32 Choice)
 		{

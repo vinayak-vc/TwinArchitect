@@ -1,4 +1,5 @@
 #include "Core/TAConsoleHome.h"
+#include "Core/TATime.h"
 #include "Core/TALog.h"
 #include "Dom/JsonObject.h"
 #include "Environment/TAEnvironmentService.h"
@@ -143,9 +144,8 @@ int32 FTAConsoleHome::UtcOffsetHours(double Lon)
 
 FString FTAConsoleHome::FormatLocalTime(double Lon, const FDateTime& UtcNow)
 {
-	const int32 Offset = UtcOffsetHours(Lon);
-	const FDateTime Local = UtcNow + FTimespan::FromHours(Offset);
-	return FString::Printf(TEXT("UTC%+d %02d:%02d"), Offset, Local.GetHour(), Local.GetMinute());
+	(void)Lon; // the app shows one clock for everything: IST (the longitude no longer matters)
+	return TATime::FormatIstClock(UtcNow);
 }
 
 TArray<FString> FTAConsoleHome::LayerNamesOn(const FString& ProjectJson)

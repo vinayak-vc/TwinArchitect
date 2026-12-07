@@ -1,4 +1,5 @@
 #include "Showcase/TAShowcaseService.h"
+#include "Core/TATime.h"
 #include "Building/TABuildingService.h"
 #include "Camera/TACameraDirector.h"
 #include "Core/TALog.h"
@@ -253,7 +254,7 @@ void UTAShowcaseService::RefreshHud()
 	if (const UTAEnvironmentService* Env = World->GetSubsystem<UTAEnvironmentService>()) { Hours = Env->GetTimeOfDay(); }
 	const int32 H = FMath::FloorToInt(Hours) % 24;
 	const int32 M = FMath::FloorToInt((Hours - FMath::FloorToFloat(Hours)) * 60.f) % 60;
-	Hud->SetWeatherCard(FString::Printf(TEXT("%02d:%02d"), H, M), FDateTime::Now().ToString(TEXT("%d-%b-%Y")), SimulatedTempC(ShownWeather), WeatherWord(ShownWeather));
+	Hud->SetWeatherCard(FString::Printf(TEXT("%02d:%02d"), H, M), TATime::FormatIstLabel(FDateTime::UtcNow(), false), SimulatedTempC(ShownWeather), WeatherWord(ShownWeather));
 	Hud->SetLayers(bGlowWater, bGlowDrain, bRisk);
 	Hud->SetRiskLegend(bRisk);
 }

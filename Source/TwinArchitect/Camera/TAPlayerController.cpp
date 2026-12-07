@@ -39,6 +39,8 @@
 #include "Engine/World.h"
 #include "Geo/TAGeoSubsystem.h"
 #include "Geo/TASitePinActor.h"
+#include "Twin/TABuildingInfo.h"
+#include "UI/TABuildingInfoWidget.h"
 #include "UI/TAColorPickerWidget.h"
 #include "UI/TAFloorPlanPopupWidget.h"
 #include "UI/TAHudWidget.h"
@@ -802,13 +804,26 @@ void ATAPlayerController::OnLeftMouseReleased()
 		FString Name;
 		UTABuildingNamesService* NamesSvc = World->GetSubsystem<UTABuildingNamesService>();
 		const bool bNamed = NamesSvc && NamesSvc->FindNameNear(HitResult.ImpactPoint, 60.0, Name);
-		if (UGameInstance* GI = GetGameInstance())
+
+		// The West Bay dataset holds the real facts (OpenStreetMap); it is read once, on the first click.
+		if (!InfoDataset.IsValid() && !bInfoDatasetTried)
 		{
-			if (UTAToastSubsystem* Toast = GI->GetSubsystem<UTAToastSubsystem>())
-			{
-				Toast->Show(bNamed ? FString::Printf(TEXT("%s  (%.4f, %.4f)"), *Name, GeoPoint.Lat, GeoPoint.Lon)
-					: FString::Printf(TEXT("%.4f, %.4f. To build here, use AI Builder > Pick site on map."), GeoPoint.Lat, GeoPoint.Lon), ETAToastKind::Info, 3.5f);
-			}
+			bInfoDatasetTried = true;
+			TSharedPtr<FTATwinDataset> Loaded = MakeShared<FTATwinDataset>();
+			FString LoadError;
+			if (FTATwinData::LoadArea(FTATwinData::GetDefaultDir(), TEXT("westbay"), *Loaded, LoadError)) { InfoDataset = Loaded; }
+		}
+		FTABuildingInfo::FInfo Info;
+		const bool bFromDataset = InfoDataset.IsValid() && FTABuildingInfo::Find(*InfoDataset, GeoPoint, 40.0, Info);
+		if (!bFromDataset) { Info = FTABuildingInfo::FInfo(); Info.Where = GeoPoint; }
+		if (!BuildingInfoWidget)
+		{
+			BuildingInfoWidget = CreateWidget<UTABuildingInfoWidget>(this, UTABuildingInfoWidget::StaticClass());
+			if (BuildingInfoWidget) { BuildingInfoWidget->AddToViewport(12); }
+		}
+		if (BuildingInfoWidget)
+		{
+			BuildingInfoWidget->ShowInfo(FTABuildingInfo::Title(Info, bNamed ? Name : FString(), bFromDataset), FTABuildingInfo::BuildRows(Info, bNamed));
 		}
 		return;
 	}
@@ -978,6 +993,7 @@ void ATAPlayerController::OnShortcutsHelp()
 void ATAPlayerController::OnEscapeShortcut()
 {
 	if (bPickingSite) { CancelPickSite(); return; } // Esc leaves the pick-site mode first
+	if (BuildingInfoWidget && BuildingInfoWidget->IsShowing()) { BuildingInfoWidget->HideInfo(); return; }
 	if (ShortcutsOverlay && ShortcutsOverlay->IsShowing())
 	{
 		ShortcutsOverlay->Hide();

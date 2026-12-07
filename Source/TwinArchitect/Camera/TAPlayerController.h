@@ -152,6 +152,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTAHudWidget> HudWidget;
 
+	/** The card a click on a building opens (name and facts), and the West Bay dataset it reads (loaded on the first click). */
+	UPROPERTY(Transient)
+	TObjectPtr<class UTABuildingInfoWidget> BuildingInfoWidget;
+	TSharedPtr<struct FTATwinDataset> InfoDataset;
+	bool bInfoDatasetTried = false;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ATASitePinActor> SitePinActor;
 	bool bPickingSite = false;

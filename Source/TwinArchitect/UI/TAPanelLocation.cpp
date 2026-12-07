@@ -9,6 +9,10 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/TAProjectSubsystem.h"
+#include "Core/TASecretStore.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/GameInstance.h"
+#include "UI/TAFloodInsightsDrawer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Geo/TAGeoSubsystem.h"
@@ -40,6 +44,28 @@ void UTAPanelLocation::BuildWidgetTree()
 
 	UVerticalBox* RootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LocationRoot"));
 	WidgetTree->RootWidget = RootBox;
+
+	// Search by place name (above the coordinates).
+	UHorizontalBox* SearchRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SearchRow"));
+	RootBox->AddChildToVerticalBox(SearchRow);
+	SearchInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("PlaceSearchInput"));
+	SearchInput->SetHintText(FText::FromString(TEXT("Search a place, e.g. West Bay Doha")));
+	SearchInput->OnTextCommitted.AddDynamic(this, &UTAPanelLocation::OnSearchCommitted);
+	if (UHorizontalBoxSlot* SS = SearchRow->AddChildToHorizontalBox(SearchInput)) { SS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); SS->SetPadding(FMargin(0.f, 0.f, 6.f, 6.f)); }
+	UButton* SearchBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PlaceSearchButton"));
+	UTextBlock* SearchLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	SearchLabel->SetText(FText::FromString(TEXT("Search")));
+	SearchBtn->AddChild(SearchLabel);
+	SearchBtn->OnClicked.AddDynamic(this, &UTAPanelLocation::OnSearchClicked);
+	if (UHorizontalBoxSlot* BS = SearchRow->AddChildToHorizontalBox(SearchBtn)) { BS->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f)); }
+	SearchStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PlaceSearchStatus"));
+	SearchStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.62f, 0.68f, 0.78f, 1.f)));
+	SearchStatusText->SetAutoWrapText(true);
+	SearchStatusText->SetWrapTextAt(280.f);
+	SearchStatusText->SetVisibility(ESlateVisibility::Collapsed);
+	RootBox->AddChildToVerticalBox(SearchStatusText);
+	ResultsBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PlaceSearchResults"));
+	RootBox->AddChildToVerticalBox(ResultsBox);
 
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("LatLonRow"));
 	RootBox->AddChildToVerticalBox(Row);
@@ -123,4 +149,89 @@ bool UTAPanelLocation::ApplyLocation(double Lat, double Lon)
 		}
 	}
 	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Place-name search
+// ---------------------------------------------------------------------------------------------------------------------
+
+void UTAPanelLocation::SetSearchText(const FString& Text)
+{
+	if (SearchInput) { SearchInput->SetText(FText::FromString(Text)); }
+}
+
+FString UTAPanelLocation::GetSearchStatus() const
+{
+	return SearchStatusText && SearchStatusText->GetVisibility() != ESlateVisibility::Collapsed ? SearchStatusText->GetText().ToString() : FString();
+}
+
+void UTAPanelLocation::OnSearchClicked() { RunSearch(); }
+
+void UTAPanelLocation::OnSearchCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod == ETextCommit::OnEnter) { RunSearch(); }
+}
+
+void UTAPanelLocation::RunSearch()
+{
+	const FString Query = FTAGeocoder::CleanQuery(SearchInput ? SearchInput->GetText().ToString() : FString());
+	FString Key;
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UTASecretStore* Secrets = GI->GetSubsystem<UTASecretStore>()) { Key = Secrets->Get(ETASecretId::ArcGisApiKey); }
+	}
+	if (SearchStatusText)
+	{
+		SearchStatusText->SetText(FText::FromString(TEXT("Searching...")));
+		SearchStatusText->SetVisibility(ESlateVisibility::Visible);
+	}
+	TWeakObjectPtr<UTAPanelLocation> Weak(this);
+	FTAGeocoder::Search(Query, Key, [Weak](const TArray<FTAGeocodeCandidate>& Found, const FString& Error)
+	{
+		if (UTAPanelLocation* Self = Weak.Get()) { Self->ShowSearchResults(Found, Error); }
+	});
+}
+
+void UTAPanelLocation::ShowSearchResults(const TArray<FTAGeocodeCandidate>& Candidates, const FString& Error)
+{
+	Results = Candidates;
+	if (Results.Num() > FTAGeocoder::MaxResults) { Results.SetNum(FTAGeocoder::MaxResults); }
+	if (ResultsBox)
+	{
+		ResultsBox->ClearChildren();
+		for (int32 I = 0; I < Results.Num(); ++I)
+		{
+			UTAInsightsButton* B = WidgetTree->ConstructWidget<UTAInsightsButton>(UTAInsightsButton::StaticClass());
+			UTextBlock* T = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			T->SetText(FText::FromString(Results[I].Name));
+			T->SetAutoWrapText(true);
+			T->SetWrapTextAt(270.f);
+			B->AddChild(T);
+			TWeakObjectPtr<UTAPanelLocation> Weak(this);
+			B->Setup(I, [Weak](int32 Index) { if (UTAPanelLocation* Self = Weak.Get()) { Self->ChooseSearchResult(Index); } });
+			if (UVerticalBoxSlot* S = ResultsBox->AddChildToVerticalBox(B)) { S->SetPadding(FMargin(0.f, 0.f, 0.f, 3.f)); }
+		}
+	}
+	if (SearchStatusText)
+	{
+		const FString Msg = !Error.IsEmpty() ? Error : (Results.Num() == 0 ? FString(TEXT("No place found. Try the city or a landmark name.")) : FString::Printf(TEXT("%d found. Choose one:"), Results.Num()));
+		SearchStatusText->SetText(FText::FromString(Msg));
+		SearchStatusText->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+bool UTAPanelLocation::ChooseSearchResult(int32 Index)
+{
+	if (!Results.IsValidIndex(Index)) { return false; }
+	const FTAGeocodeCandidate C = Results[Index];
+	if (LatInput) { LatInput->SetText(FText::FromString(FString::Printf(TEXT("%.4f"), C.Lat))); }
+	if (LonInput) { LonInput->SetText(FText::FromString(FString::Printf(TEXT("%.4f"), C.Lon))); }
+	const bool bOk = ApplyLocation(C.Lat, C.Lon);
+	if (bOk)
+	{
+		Results.Reset();
+		if (ResultsBox) { ResultsBox->ClearChildren(); }
+		if (SearchStatusText) { SearchStatusText->SetText(FText::FromString(FString::Printf(TEXT("Moved to %s"), *C.Name))); SearchStatusText->SetVisibility(ESlateVisibility::Visible); }
+	}
+	return bOk;
 }

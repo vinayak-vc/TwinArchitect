@@ -56,12 +56,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTAConsoleHomeTimeTest, "TwinArchitect.ConsoleH
 bool FTAConsoleHomeTimeTest::RunTest(const FString& Parameters)
 {
 	const FDateTime Noon(2026, 12, 6, 12, 13, 0);
-	TestEqual(TEXT("Doha is UTC+3"), FTAConsoleHome::UtcOffsetHours(51.5216), 3);
-	TestEqual(TEXT("Doha local time"), FTAConsoleHome::FormatLocalTime(51.5216, Noon), FString(TEXT("UTC+3 15:13")));
-	TestEqual(TEXT("New York is UTC-5"), FTAConsoleHome::FormatLocalTime(-74.0, Noon), FString(TEXT("UTC-5 07:13")));
-	TestEqual(TEXT("Greenwich"), FTAConsoleHome::FormatLocalTime(0.0, Noon), FString(TEXT("UTC+0 12:13")));
-	TestEqual(TEXT("minutes are zero padded"), FTAConsoleHome::FormatLocalTime(51.5, FDateTime(2026, 12, 6, 20, 5, 0)), FString(TEXT("UTC+3 23:05")));
-	TestEqual(TEXT("it wraps past midnight"), FTAConsoleHome::FormatLocalTime(51.5, FDateTime(2026, 12, 6, 22, 30, 0)), FString(TEXT("UTC+3 01:30")));
+	TestEqual(TEXT("the app clock is IST, whatever the longitude"), FTAConsoleHome::FormatLocalTime(51.5216, Noon), FString(TEXT("IST 17:43")));
+	TestEqual(TEXT("New York shows the same IST clock"), FTAConsoleHome::FormatLocalTime(-74.0, Noon), FString(TEXT("IST 17:43")));
+	TestEqual(TEXT("minutes are zero padded"), FTAConsoleHome::FormatLocalTime(51.5, FDateTime(2026, 12, 6, 20, 0, 0)), FString(TEXT("IST 01:30")));
+	TestEqual(TEXT("it wraps past midnight"), FTAConsoleHome::FormatLocalTime(51.5, FDateTime(2026, 12, 6, 22, 30, 0)), FString(TEXT("IST 04:00")));
 	return true;
 }
 
@@ -112,7 +110,7 @@ bool FTAConsoleHomeStatusTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("one project is inside the twin area"), S.ActiveTwins, 1);
 	TestEqual(TEXT("live layers come from the most recently edited project"), S.LiveLayers, 3);
 	TestEqual(TEXT("alerts pass through"), S.Alerts, 3);
-	TestEqual(TEXT("time at that project's location (New York)"), S.LocalTimeText, FString(TEXT("UTC-5 07:00")));
+	TestEqual(TEXT("time at that project's location (New York)"), S.LocalTimeText, FString(TEXT("IST 17:30")));
 	TestTrue(TEXT("operational"), S.bSystemOk && S.SystemText == TEXT("Operational"));
 	S = FTAConsoleHome::ComputeStatus(Dir, true, false, 0, Now);
 	TestTrue(TEXT("operational but says no AI provider"), S.bSystemOk && S.SystemText.Contains(TEXT("no AI provider")));
@@ -126,7 +124,7 @@ bool FTAConsoleHomeStatusTest::RunTest(const FString& Parameters)
 	S = FTAConsoleHome::ComputeStatus(Empty, true, true, 0, Now);
 	TestEqual(TEXT("no projects"), S.ProjectCount, 0);
 	TestEqual(TEXT("so no live layers"), S.LiveLayers, 0);
-	TestEqual(TEXT("and the time falls back to Doha"), S.LocalTimeText, FString(TEXT("UTC+3 15:00")));
+	TestEqual(TEXT("and the time falls back to Doha"), S.LocalTimeText, FString(TEXT("IST 17:30")));
 	IFileManager::Get().DeleteDirectory(*Empty, false, true);
 
 	TestTrue(TEXT("the West Bay data area contains the template's location"), FTAConsoleHome::IsInsideTwinArea(25.32, 51.53));
@@ -248,7 +246,7 @@ bool FTAConsoleHomeWidgetTest::RunTest(const FString& Parameters)
 	W->Refresh();
 	TestEqual(TEXT("both projects show"), W->GetVisibleCardCount(), 2);
 	TestEqual(TEXT("four capability cards"), W->GetCapabilityCardCount(), 4);
-	TestTrue(TEXT("the chips are filled in"), W->GetChipText(TEXT("twins")).Contains(TEXT("1 of 2")) && W->GetChipText(TEXT("alerts")).Contains(TEXT("1")) && W->GetChipText(TEXT("time")).StartsWith(TEXT("UTC")));
+	TestTrue(TEXT("the chips are filled in"), W->GetChipText(TEXT("twins")).Contains(TEXT("1 of 2")) && W->GetChipText(TEXT("alerts")).Contains(TEXT("1")) && W->GetChipText(TEXT("time")).StartsWith(TEXT("IST")));
 	TestTrue(TEXT("live layers come from the newest project (a new project has satellite and 3D buildings on)"), W->GetChipText(TEXT("layers")).Contains(TEXT("2")));
 	TestEqual(TEXT("one notification row"), W->GetNotificationRowCount(), 1);
 	TestFalse(TEXT("the list starts closed"), W->IsNotificationListOpen());

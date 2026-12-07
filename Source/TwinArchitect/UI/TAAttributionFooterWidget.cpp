@@ -13,7 +13,7 @@
 
 TSharedRef<SWidget> UTAAttributionFooterWidget::RebuildWidget()
 {
-	if (WidgetTree && !WidgetTree->RootWidget)
+	if (WidgetTree && !WidgetTree->RootWidget && false)
 	{
 		UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FooterRoot"));
 		Root->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f)); // no white strip across the bottom of the screen

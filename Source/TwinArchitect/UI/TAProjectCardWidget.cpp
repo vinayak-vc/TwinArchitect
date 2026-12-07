@@ -1,4 +1,5 @@
 #include "UI/TAProjectCardWidget.h"
+#include "Core/TATime.h"
 #include "UI/TAConsoleWidget.h"
 #include "UI/TAUITheme.h"
 #include "Blueprint/WidgetTree.h"
@@ -112,8 +113,7 @@ void UTAProjectCardWidget::Setup(const FTAProjectSummary& InSummary, UTAConsoleW
 
 FString UTAProjectCardWidget::FormatLastEdited(const FDateTime& ModifiedUtc)
 {
-	const FDateTime Local = ModifiedUtc + (FDateTime::Now() - FDateTime::UtcNow());
-	return FString::Printf(TEXT("Edited %s"), *Local.ToString(TEXT("%d %b %Y, %H:%M")));
+	return FString::Printf(TEXT("Edited %s IST"), *TATime::FormatIstLabel(ModifiedUtc));
 }
 
 void UTAProjectCardWidget::ApplySummary()

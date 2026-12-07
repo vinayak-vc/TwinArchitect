@@ -1,4 +1,5 @@
 #include "Core/TAProjectMetrics.h"
+#include "Core/TATime.h"
 #include "Building/TABuildingGenerator.h"
 #include "Building/TAFloorPlanGenerator.h"
 #include "Components/TAComponentMeshBuilder.h"
@@ -494,7 +495,7 @@ FString FTAProjectMetrics::ToCsv(const FDateTime& GeneratedUtc) const
 	Out += TEXT("Section,Metric,Value,Unit");
 	Out += Eol;
 	TextRow(TEXT("Project"), TEXT("Name"), ProjectName);
-	TextRow(TEXT("Project"), TEXT("Generated (UTC)"), GeneratedUtc.ToIso8601());
+	TextRow(TEXT("Project"), TEXT("Generated (IST)"), TATime::FormatIst(GeneratedUtc, TEXT("%Y-%m-%d %H:%M:%S")));
 
 	TextRow(TEXT("Structure"), TEXT("Present"), S.bHasStructure ? TEXT("yes") : TEXT("no"));
 	if (S.bHasStructure)
