@@ -211,7 +211,24 @@ bool FTAMeshBuildingCache::Resolve(const FHitResult& Hit, FTAMeshBuildingShape& 
 	const FTransform& Xf = Comp->GetComponentTransform();
 	const FVector LocalPoint = Xf.InverseTransformPosition(Hit.ImpactPoint);
 	FTAMeshBuildingShape Local;
-	if (!FTAMeshBuilding::ShapeAt(E->Verts, E->Tris, E->Pieces, LocalPoint, Local)) { LastReason = FString::Printf(TEXT("no building-like piece near the hit (%d pieces, %d triangles in this tile)"), E->Pieces.Num(), E->Tris.Num()); return false; }
+	bool bFound = FTAMeshBuilding::ShapeAt(E->Verts, E->Tris, E->Pieces, LocalPoint, Local);
+	if (!bFound)
+	{
+		// Some collision meshes are cooked mirrored in X (the mesh component asks for a "negative X" trimesh): try the mirrored point, then mirror the shape back.
+		const FVector Mirrored(-LocalPoint.X, LocalPoint.Y, LocalPoint.Z);
+		if (FTAMeshBuilding::ShapeAt(E->Verts, E->Tris, E->Pieces, Mirrored, Local))
+		{
+			bFound = true;
+			FBox B(ForceInit);
+			for (FVector& P : Local.RingWorldCm) { P.X = -P.X; }
+			Algo::Reverse(Local.RingWorldCm); // mirroring flips the winding
+			B += FVector(-Local.BoundsCm.Min.X, Local.BoundsCm.Min.Y, Local.BoundsCm.Min.Z);
+			B += FVector(-Local.BoundsCm.Max.X, Local.BoundsCm.Max.Y, Local.BoundsCm.Max.Z);
+			Local.BoundsCm = B;
+			Local.CentreCm.X = -Local.CentreCm.X;
+		}
+	}
+	if (!bFound) { LastReason = FString::Printf(TEXT("no building-like piece near the hit (%d pieces, %d triangles in this tile)"), E->Pieces.Num(), E->Tris.Num()); return false; }
 	// Back to the world. (The map's tiles are not rotated or scaled in a way that matters for a footprint: the transform is applied to every point.)
 	Out = Local;
 	Out.RingWorldCm.Reset();

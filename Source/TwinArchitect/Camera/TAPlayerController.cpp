@@ -1488,7 +1488,7 @@ bool ATAPlayerController::ComplexTraceAt(const FVector2D& ScreenPos, FHitResult&
 	if (!World || !DeprojectScreenPositionToWorld(ScreenPos.X, ScreenPos.Y, Origin, Dir)) { return false; }
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TABuildingPick), /*bTraceComplex=*/true);
 	Params.bReturnFaceIndex = true; // the triangle that was hit
-	return World->LineTraceSingleByChannel(Out, Origin, Origin + Dir * 500000.f, ECC_Visibility, Params);
+	return World->LineTraceSingleByChannel(Out, Origin, Origin + Dir * 10000000.f, ECC_Visibility, Params); // 100 km, as PickGeo: the camera can be many km up (5 km here made every hover from high up miss)
 }
 
 bool ATAPlayerController::ResolveBuilding(const FHitResult& Hit, FTAResolvedBuilding& Out)
@@ -1656,7 +1656,21 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	}
 	FHitResult Hit;
 	FTAResolvedBuilding Resolved;
-	if (!ComplexTraceAt(Mouse, Hit) || !ResolveBuilding(Hit, Resolved)) { ClearHover(); return; }
+	if (!ComplexTraceAt(Mouse, Hit) || !ResolveBuilding(Hit, Resolved))
+	{
+		// Say why now and then (not every 50 ms): the answer to "why does nothing light up".
+		static double LastLog = 0.0;
+		const double Now = FPlatformTime::Seconds();
+		if (Now - LastLog > 4.0)
+		{
+			LastLog = Now;
+			UE_LOG(LogTwinArchitect, Log, TEXT("Building hover: nothing resolved (hit %s, tile class %d, mesh: %s, footprint data %s)"),
+				Hit.GetComponent() ? *Hit.GetComponent()->GetClass()->GetName() : TEXT("none"), Hit.GetComponent() ? Geo->ClassifyHit(Hit) : -1,
+				MeshCache.GetLastReason().IsEmpty() ? TEXT("-") : *MeshCache.GetLastReason(), InfoDataset.IsValid() ? TEXT("loaded") : TEXT("missing"));
+		}
+		ClearHover();
+		return;
+	}
 	if (Resolved.Key == SelectedKey) { ClearHover(); return; } // the selected building keeps its own colour
 	{
 		// The name the hovered building has among the labels (the streamed Esri name, or the data's own).
