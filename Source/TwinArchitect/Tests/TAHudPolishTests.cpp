@@ -212,7 +212,7 @@ bool FTASettingsLabelsTest::RunTest(const FString& Parameters)
 	});
 	// AI provider, Claude (key, model, effort), OpenAI (key, model), MailSocket (WebSocket URL, app name, app token), ArcGIS key,
 	// graphics preset, and the 3D city layer (dropdown, URL, key).
-	TestEqual(TEXT("15 settings fields (BT-141 added Appearance)"), Fields, 15);
+	TestEqual(TEXT("16 settings fields (BT-141 added Appearance, the building highlight shape dropdown the 16th)"), Fields, 16);
 	TestEqual(TEXT("every field has a visible label"), Labelled, Fields);
 	TestTrue(TEXT("'MailSocket app name' label present"), bProjectLabel);
 

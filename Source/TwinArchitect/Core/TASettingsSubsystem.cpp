@@ -234,6 +234,7 @@ void UTASettingsSubsystem::LoadSettings()
 	Ini.GetInt(SettingsSection, TEXT("MailSocketTimeoutSec"), Settings.MailSocketTimeoutSec);
 	Ini.GetString(SettingsSection, TEXT("GraphicsPreset"), Settings.GraphicsPreset);
 	Ini.GetString(SettingsSection, TEXT("Units"), Settings.Units);
+	Ini.GetString(SettingsSection, TEXT("BuildingHighlightSource"), Settings.BuildingHighlightSource);
 	FString CityKindText;
 	if (Ini.GetString(SettingsSection, TEXT("CityLayerKind"), CityKindText))
 	{
@@ -262,6 +263,7 @@ void UTASettingsSubsystem::SaveSettings()
 	Ini.SetInt64(SettingsSection, TEXT("MailSocketTimeoutSec"), Settings.MailSocketTimeoutSec);
 	Ini.SetString(SettingsSection, TEXT("GraphicsPreset"), *Settings.GraphicsPreset);
 	Ini.SetString(SettingsSection, TEXT("Units"), *Settings.Units);
+	Ini.SetString(SettingsSection, TEXT("BuildingHighlightSource"), *Settings.BuildingHighlightSource);
 	Ini.SetString(SettingsSection, TEXT("CityLayerKind"), *CityLayerKindToIni(Settings.CityLayerKind));
 	Ini.SetString(SettingsSection, TEXT("CityLayerUrl"), *Settings.CityLayerUrl);
 	if (!Ini.Write(IniPath))

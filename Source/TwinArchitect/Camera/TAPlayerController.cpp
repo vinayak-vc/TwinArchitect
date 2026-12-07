@@ -41,6 +41,7 @@
 #include "Geo/TASitePinActor.h"
 #include "Camera/TAMapPawn.h"
 #include "Geo/TAElevationService.h"
+#include "Core/TASettingsSubsystem.h"
 #include "Twin/TABuildingHighlightActor.h"
 #include "Twin/TABuildingInfo.h"
 #include "UI/TABuildingInfoWidget.h"
@@ -815,12 +816,32 @@ void ATAPlayerController::OnLeftMouseReleased()
 
 		// The West Bay dataset holds the real facts (OpenStreetMap); it is read once, on the first click.
 		EnsureInfoDataset();
+		UTAGeoSubsystem* Geo = GeoSub;
 		FTABuildingInfo::FInfo Info;
 		const bool bFromDataset = InfoDataset.IsValid() && FTABuildingInfo::Find(*InfoDataset, GeoPoint, 40.0, Info);
 		if (!bFromDataset) { Info = FTABuildingInfo::FInfo(); Info.Where = GeoPoint; }
-		// The clicked building takes the amber colour; a click on anything else clears it.
-		SelectBuilding(InfoDataset.IsValid() ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPoint) : INDEX_NONE, HitResult.ImpactPoint);
-		LastClickWorld = HitResult.ImpactPoint; // F flies here when the click was not on a building we have data for
+		// The building under the click: read from the Esri mesh (or the footprints, per the setting): it takes the amber colour and F flies to it. A click on
+		// anything else clears the colour.
+		FTAResolvedBuilding Resolved;
+		FHitResult ClickComplex;
+		const bool bGotHit = ComplexTraceAt(ReleasePos, ClickComplex) && ResolveBuilding(ClickComplex, Resolved);
+		if (bGotHit)
+		{
+			SelectResolved(Resolved);
+			Info.bMeasured = Resolved.bFromMesh;
+			Info.MeasuredHeightM = Resolved.HeightM;
+			Info.MeasuredAreaM2 = Resolved.AreaM2;
+			if (Resolved.bFromMesh && !bFromDataset && Geo)
+			{
+				const FTAGeoPoint C = Geo->WorldToGeo(Resolved.CentreCm);
+				if (FMath::IsFinite(C.Lat) && FMath::IsFinite(C.Lon)) { Info.Where = C; }
+			}
+		}
+		else { ClearBuildingSelection(); }
+		UE_LOG(LogTwinArchitect, Log, TEXT("Building click: %s%s"),
+			bGotHit ? (Resolved.bFromMesh ? *FString::Printf(TEXT("Esri mesh, %.0f m tall, %.0f m2, tile prepared in %.0f ms"), Resolved.HeightM, Resolved.AreaM2, MeshCache.GetLastPrepareMs()) : *FString::Printf(TEXT("OpenStreetMap footprint, %.0f m tall"), Resolved.HeightM)) : TEXT("no building"),
+			(!bGotHit || !Resolved.bFromMesh) && !MeshCache.GetLastReason().IsEmpty() ? *FString::Printf(TEXT(" (mesh: %s; layer class %d)"), *MeshCache.GetLastReason(), Geo ? Geo->ClassifyHit(ClickComplex) : -1) : TEXT(""));
+		LastClickWorld = HitResult.ImpactPoint; // F flies here when the click was not on a building
 		bHaveClickPoint = true;
 		SelectedLabelName = bNamed ? Name : FString();
 		PushFocusNames();
@@ -1460,11 +1481,94 @@ bool ATAPlayerController::EnsureInfoDataset()
 	return InfoDataset.IsValid();
 }
 
-void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex, const FVector& PickWorld)
+bool ATAPlayerController::ComplexTraceAt(const FVector2D& ScreenPos, FHitResult& Out) const
 {
 	UWorld* World = GetWorld();
+	FVector Origin, Dir;
+	if (!World || !DeprojectScreenPositionToWorld(ScreenPos.X, ScreenPos.Y, Origin, Dir)) { return false; }
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TABuildingPick), /*bTraceComplex=*/true);
+	Params.bReturnFaceIndex = true; // the triangle that was hit
+	return World->LineTraceSingleByChannel(Out, Origin, Origin + Dir * 500000.f, ECC_Visibility, Params);
+}
+
+bool ATAPlayerController::ResolveBuilding(const FHitResult& Hit, FTAResolvedBuilding& Out)
+{
+	Out = FTAResolvedBuilding();
+	UWorld* World = GetWorld();
 	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
-	if (!Geo || !InfoDataset.IsValid() || !InfoDataset->Buildings.IsValidIndex(BuildingIndex)) { return; }
+	if (!World || !Geo) { return false; }
+	const FTAGeoPoint GeoPt = Geo->WorldToGeo(Hit.ImpactPoint);
+	const int32 DatasetIndex = (InfoDataset.IsValid() && FMath::IsFinite(GeoPt.Lat)) ? FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPt) : INDEX_NONE;
+
+	// 1) The Esri mesh (Settings > Map > Building highlight shape): the building is the connected piece of the tile mesh the ray hit. Works for any building.
+	bool bEsri = true;
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UTASettingsSubsystem* Settings = GI->GetSubsystem<UTASettingsSubsystem>()) { bEsri = Settings->GetSettings().UsesEsriMeshHighlight(); }
+	}
+	if (bEsri && Geo->ClassifyHit(Hit) != 2) // 2 = terrain or imagery
+	{
+		FTAMeshBuildingShape Shape;
+		if (MeshCache.Resolve(Hit, Shape))
+		{
+			Out.bValid = true;
+			Out.bFromMesh = true;
+			Out.Key = Shape.Key;
+			Out.RingCm = Shape.RingWorldCm;
+			Out.HeightM = Shape.HeightM;
+			Out.AreaM2 = Shape.AreaM2;
+			Out.CentreCm = Shape.CentreCm;
+			Out.SizeM = static_cast<float>(FMath::Max(Shape.BoundsCm.GetSize().X, Shape.BoundsCm.GetSize().Y) / 100.0);
+			Out.FocusCm = FVector(Shape.CentreCm.X, Shape.CentreCm.Y, Shape.CentreCm.Z + Shape.HeightM * 100.0 * 0.4);
+			Out.DatasetIndex = DatasetIndex;
+			return true;
+		}
+	}
+
+	// 2) The OpenStreetMap footprint of the West Bay data (the setting, or the fallback when the mesh gave nothing).
+	if (DatasetIndex == INDEX_NONE) { return false; }
+	const FTATwinBuilding& B = InfoDataset->Buildings[DatasetIndex];
+	// Ground: a trace straight down from just under the hit point (it starts inside the building, so it runs through to the floor or the terrain).
+	double GroundZ = Hit.ImpactPoint.Z;
+	bool bGround = false;
+	{
+		FHitResult Down;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(TABuildingShellGround), false);
+		if (World->LineTraceSingleByChannel(Down, Hit.ImpactPoint - FVector(0, 0, 100.0), Hit.ImpactPoint - FVector(0, 0, 150000.0), ECC_Visibility, Q)) { GroundZ = Down.ImpactPoint.Z; bGround = true; }
+	}
+	if (!bGround)
+	{
+		double Alt = 0.0;
+		UTAElevationService* Elevation = World->GetSubsystem<UTAElevationService>();
+		if (Elevation) { Elevation->Request(B.Centroid.Lat, B.Centroid.Lon); }
+		if (!Elevation || !Elevation->TryGetGroundAlt(B.Centroid.Lat, B.Centroid.Lon, Alt)) { return false; }
+		GroundZ = Geo->GeoToWorld(FTAGeoPoint{ B.Centroid.Lat, B.Centroid.Lon, Alt }).Z;
+	}
+	FBox Bounds(ForceInit);
+	for (const FTAGeoPoint& P : B.Footprint)
+	{
+		FVector W = Geo->GeoToWorld(FTAGeoPoint{ P.Lat, P.Lon, 0.0 });
+		W.Z = GroundZ;
+		Out.RingCm.Add(W);
+		Bounds += W;
+	}
+	const float DataHeight = B.HeightM > 0.f ? B.HeightM : 12.f;
+	Out.HeightM = FMath::Max(DataHeight, static_cast<float>((Hit.ImpactPoint.Z - GroundZ) / 100.0) + 2.f);
+	Out.AreaM2 = static_cast<float>(B.FootprintAreaM2);
+	Out.CentreCm = FVector(Bounds.GetCenter().X, Bounds.GetCenter().Y, GroundZ);
+	Out.SizeM = static_cast<float>(FMath::Max(Bounds.GetSize().X, Bounds.GetSize().Y) / 100.0);
+	Out.FocusCm = FVector(Out.CentreCm.X, Out.CentreCm.Y, GroundZ + Out.HeightM * 100.0 * 0.4);
+	Out.Key = B.Id.IsEmpty() ? FString::Printf(TEXT("osm|%d"), DatasetIndex) : B.Id;
+	Out.DatasetIndex = DatasetIndex;
+	Out.bFromMesh = false;
+	Out.bValid = true;
+	return true;
+}
+
+void ATAPlayerController::ShowResolved(int32 Slot, const FTAResolvedBuilding& R)
+{
+	UWorld* World = GetWorld();
+	if (!World || !R.bValid) { return; }
 	if (!BuildingHighlight)
 	{
 		FActorSpawnParameters Params;
@@ -1472,69 +1576,31 @@ void ATAPlayerController::ShowBuildingShell(int32 Slot, int32 BuildingIndex, con
 		BuildingHighlight = World->SpawnActor<ATABuildingHighlightActor>(ATABuildingHighlightActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
 	}
 	if (!BuildingHighlight) { return; }
-	const FTATwinBuilding& B = InfoDataset->Buildings[BuildingIndex];
-
-	// Ground: a trace straight down from just under the point that was hit (the roof or a wall of the building). It starts inside the building, so it
-	// runs through to the building's floor or the terrain under it. If that finds nothing the elevation service is the fallback.
-	double GroundZ = PickWorld.Z;
-	bool bGround = false;
-	{
-		FHitResult Down;
-		FCollisionQueryParams Q(SCENE_QUERY_STAT(TABuildingShellGround), false);
-		if (World->LineTraceSingleByChannel(Down, PickWorld - FVector(0, 0, 100.0), PickWorld - FVector(0, 0, 150000.0), ECC_Visibility, Q)) { GroundZ = Down.ImpactPoint.Z; bGround = true; }
-	}
-	if (!bGround)
-	{
-		double Alt = 0.0;
-		UTAElevationService* Elevation = World->GetSubsystem<UTAElevationService>();
-		if (Elevation) { Elevation->Request(B.Centroid.Lat, B.Centroid.Lon); }
-		if (!Elevation || !Elevation->TryGetGroundAlt(B.Centroid.Lat, B.Centroid.Lon, Alt)) { return; }
-		GroundZ = Geo->GeoToWorld(FTAGeoPoint{ B.Centroid.Lat, B.Centroid.Lon, Alt }).Z;
-	}
-	TArray<FVector> Ring;
-	Ring.Reserve(B.Footprint.Num());
-	FBox Bounds(ForceInit);
-	for (const FTAGeoPoint& P : B.Footprint)
-	{
-		FVector W = Geo->GeoToWorld(FTAGeoPoint{ P.Lat, P.Lon, 0.0 });
-		W.Z = GroundZ;
-		Ring.Add(W);
-		Bounds += W;
-	}
-	// The Esri building is often taller than the OpenStreetMap data says: never draw the shell lower than the point that was hit.
-	const float DataHeight = B.HeightM > 0.f ? B.HeightM : 12.f;
-	const float Height = FMath::Max(DataHeight, static_cast<float>((PickWorld.Z - GroundZ) / 100.0) + 2.f);
-	BuildingHighlight->Show(static_cast<ATABuildingHighlightActor::ESlot>(Slot), B.Id.IsEmpty() ? FString::FromInt(BuildingIndex) : B.Id, Ring, Height);
-
-	const FVector Centre = Bounds.GetCenter();
-	const FVector Focus(Centre.X, Centre.Y, GroundZ + Height * 100.0 * 0.4);
-	const float SizeM = static_cast<float>(FMath::Max(Bounds.GetSize().X, Bounds.GetSize().Y) / 100.0);
-	if (Slot == 1) { SelectedFocusWorld = Focus; SelectedFocusSizeM = FMath::Max(SizeM, Height * 0.6f); }
-	else { HoverFocusWorld = Focus; HoverFocusSizeM = FMath::Max(SizeM, Height * 0.6f); }
+	BuildingHighlight->Show(static_cast<ATABuildingHighlightActor::ESlot>(Slot), R.Key, R.RingCm, R.HeightM);
+	const float Size = FMath::Max(R.SizeM, R.HeightM * 0.6f);
+	if (Slot == 1) { SelectedFocusWorld = R.FocusCm; SelectedFocusSizeM = Size; }
+	else { HoverFocusWorld = R.FocusCm; HoverFocusSizeM = Size; }
 }
 
-void ATAPlayerController::SelectBuilding(int32 BuildingIndex, const FVector& PickWorld)
+void ATAPlayerController::SelectResolved(const FTAResolvedBuilding& R)
 {
-	SelectedBuildingIndex = BuildingIndex;
-	if (BuildingIndex == INDEX_NONE)
-	{
-		if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
-		return;
-	}
+	SelectedKey = R.Key;
+	SelectedBuildingIndex = R.DatasetIndex;
 	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); } // the selection replaces the hover shell
+	HoverKey.Reset();
 	HoverBuildingIndex = INDEX_NONE;
-	ShowBuildingShell(1, BuildingIndex, PickWorld);
+	ShowResolved(1, R);
 }
 
 void ATAPlayerController::OnFocusBuildingShortcut()
 {
-	const bool bUseSelected = SelectedBuildingIndex != INDEX_NONE;
+	const bool bUseSelected = !SelectedKey.IsEmpty();
 	UWorld* World = GetWorld();
 	ATAMapPawn* MapPawn = Cast<ATAMapPawn>(GetPawn());
 	if (!World || !MapPawn) { return; }
-	if (!bUseSelected && HoverBuildingIndex == INDEX_NONE)
+	if (!bUseSelected && HoverKey.IsEmpty())
 	{
-		// No building data under the last click: fly to the clicked point itself and centre it.
+		// No building under the last click: fly to the clicked point itself and centre it.
 		if (!bHaveClickPoint) { return; }
 		FVector CurT; float H = 0.f, P = -30.f, D = 0.f;
 		MapPawn->GetPose(CurT, H, P, D);
@@ -1554,8 +1620,9 @@ void ATAPlayerController::ClearBuildingSelection()
 {
 	bHaveClickPoint = false;
 	SelectedLabelName.Reset();
-	PushFocusNames();
+	SelectedKey.Reset();
 	SelectedBuildingIndex = INDEX_NONE;
+	PushFocusNames();
 	if (BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Selected); }
 }
 
@@ -1563,14 +1630,18 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 {
 	auto ClearHover = [this]()
 	{
-		if (HoverBuildingIndex != INDEX_NONE && BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); }
+		if (!HoverKey.IsEmpty() && BuildingHighlight) { BuildingHighlight->Hide(ATABuildingHighlightActor::ESlot::Hover); }
+		HoverKey.Reset();
 		HoverBuildingIndex = INDEX_NONE;
+		HoverLabelName.Reset();
+		PushFocusNames();
 	};
 	UTAGeoSubsystem* Geo = World ? World->GetSubsystem<UTAGeoSubsystem>() : nullptr;
 	const UTACameraDirector* Director = World ? World->GetSubsystem<UTACameraDirector>() : nullptr;
 	const bool bBusy = bDrawModeActive || bPickingSite || IsInputKeyDown(EKeys::LeftMouseButton) || IsInputKeyDown(EKeys::RightMouseButton) || IsInputKeyDown(EKeys::MiddleMouseButton)
 		|| (Director && Director->IsPlaying());
-	if (!Geo || bBusy || !Geo->IsMapReady() || !EnsureInfoDataset()) { ClearHover(); HoverLabelName.Reset(); PushFocusNames(); return; }
+	if (!Geo || bBusy || !Geo->IsMapReady()) { ClearHover(); return; }
+	EnsureInfoDataset(); // the names and facts of West Bay (the mesh route works without it)
 
 	FVector2D Mouse;
 	if (!GetMousePosition(Mouse.X, Mouse.Y)) { ClearHover(); return; }
@@ -1583,26 +1654,23 @@ void ATAPlayerController::UpdateBuildingHover(UWorld* World)
 	{
 		if (R.IsInside(MouseSlate)) { ClearHover(); return; }
 	}
-	FTAGeoPoint GeoPt;
 	FHitResult Hit;
-	if (!Geo->PickGeo(Mouse, GeoPt, Hit)) { ClearHover(); return; }
-	const int32 Index = FTABuildingInfo::FindIndexContaining(*InfoDataset, GeoPt);
-	if (Index == INDEX_NONE || Index == SelectedBuildingIndex) { ClearHover(); HoverLabelName.Reset(); PushFocusNames(); return; }
+	FTAResolvedBuilding Resolved;
+	if (!ComplexTraceAt(Mouse, Hit) || !ResolveBuilding(Hit, Resolved)) { ClearHover(); return; }
+	if (Resolved.Key == SelectedKey) { ClearHover(); return; } // the selected building keeps its own colour
 	{
 		// The name the hovered building has among the labels (the streamed Esri name, or the data's own).
 		FString Near;
 		UTABuildingNamesService* NamesSvc = World->GetSubsystem<UTABuildingNamesService>();
-		HoverLabelName = (NamesSvc && NamesSvc->FindNameNear(Hit.ImpactPoint, 45.0, Near)) ? Near : InfoDataset->Buildings[Index].Name;
+		HoverLabelName = (NamesSvc && NamesSvc->FindNameNear(Hit.ImpactPoint, 45.0, Near)) ? Near
+			: (InfoDataset.IsValid() && InfoDataset->Buildings.IsValidIndex(Resolved.DatasetIndex) ? InfoDataset->Buildings[Resolved.DatasetIndex].Name : FString());
+		HoverBuildingIndex = Resolved.DatasetIndex;
+		HoverKey = Resolved.Key;
 		PushFocusNames();
 	}
-	if (Index != HoverBuildingIndex)
+	if (!BuildingHighlight || !BuildingHighlight->IsShown(ATABuildingHighlightActor::ESlot::Hover) || BuildingHighlight->GetShownId(ATABuildingHighlightActor::ESlot::Hover) != Resolved.Key)
 	{
-		HoverBuildingIndex = Index;
-		ShowBuildingShell(0, Index, Hit.ImpactPoint);
-	}
-	else if (BuildingHighlight && !BuildingHighlight->IsShown(ATABuildingHighlightActor::ESlot::Hover))
-	{
-		ShowBuildingShell(0, Index, Hit.ImpactPoint);
+		ShowResolved(0, Resolved);
 	}
 }
 
@@ -1613,5 +1681,5 @@ void ATAPlayerController::PushFocusNames()
 	if (!Names) { return; }
 	FString Selected = SelectedLabelName;
 	if (Selected.IsEmpty() && SelectedBuildingIndex != INDEX_NONE && InfoDataset.IsValid() && InfoDataset->Buildings.IsValidIndex(SelectedBuildingIndex)) { Selected = InfoDataset->Buildings[SelectedBuildingIndex].Name; }
-	Names->SetFocusNames(HoverBuildingIndex != INDEX_NONE ? HoverLabelName : FString(), Selected);
+	Names->SetFocusNames(!HoverKey.IsEmpty() ? HoverLabelName : FString(), Selected);
 }

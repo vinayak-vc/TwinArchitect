@@ -98,6 +98,8 @@ public:
 	bool IsMapReady() const;
 	/** Turns the map tiles' mesh colliders on / off; returns the state it had. Off, no collision is cooked for streamed tiles (a big cost while flying), but nothing can be picked by a trace. */
 	bool SetMeshColliders(bool bOn);
+	/** What the map layer of a (complex) trace hit is: 1 = the 3D buildings layer, 2 = another layer (terrain, imagery), 0 = unknown. The answer is kept per tile (asking the SDK waits for a frame). */
+	int32 ClassifyHit(const FHitResult& Hit);
 
 	/** The ArcGIS view's elevation provider (null until the map has a view). Used by UTAElevationService. */
 	class UArcGISElevationProvider* GetElevationProvider() const;
@@ -168,6 +170,7 @@ private:
 	void HandleProjectChanged(ETAChangeKind Kind);
 	ATAMapActor* FindMapActor() const;
 	UArcGISMapComponent* GetMapComponent() const;
+	TMap<TWeakObjectPtr<UPrimitiveComponent>, int32> HitClassCache;
 	void OnDebugPickKeyPressed();
 
 	TMap<ETALayer, bool> LayerVisibility;

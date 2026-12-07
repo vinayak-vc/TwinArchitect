@@ -79,6 +79,13 @@ struct FTASettingsData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "TwinArchitect|Settings")
 	FString CityLayerUrl;
+
+	/** Where the hover / select highlight takes a building's shape from: "esri" (the real mesh of the map, any building) or "osm" (the OpenStreetMap footprints of the West Bay data). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "TwinArchitect|Settings")
+	FString BuildingHighlightSource = TEXT("esri");
+
+	/** True for the Esri-mesh source (anything but "osm"). */
+	bool UsesEsriMeshHighlight() const { return !BuildingHighlightSource.Equals(TEXT("osm"), ESearchCase::IgnoreCase); }
 };
 
 /**

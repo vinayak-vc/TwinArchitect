@@ -22,6 +22,9 @@ struct TWINARCHITECT_API FTABuildingInfo
 		double FootprintAreaM2 = 0.0;
 		FTAGeoPoint Where;
 		double DistanceM = 0.0;      // from the click to the building (0 = inside the footprint)
+		bool bMeasured = false;      // the height and outline were measured on the map mesh
+		float MeasuredHeightM = 0.f;
+		double MeasuredAreaM2 = 0.0;
 	};
 
 	/** The building whose footprint holds the point, else the nearest centroid within MaxM. False if none. */

@@ -366,6 +366,12 @@ void UTASettingsDialogWidget::BuildWidgetTree()
 	}
 	CityKindCombo->SetSelectedOption(UTASettingsSubsystem::CityLayerKindLabel(ETACityLayerKind::None));
 	CityKindCombo->OnSelectionChanged.AddDynamic(this, &UTASettingsDialogWidget::OnCityKindChanged);
+	// Where the hover / select highlight of a building takes its shape from.
+	HighlightSourceCombo = MakeCombo(TEXT("HighlightSourceCombo"));
+	HighlightSourceCombo->AddOption(TEXT("Esri map mesh (any building)"));
+	HighlightSourceCombo->AddOption(TEXT("OpenStreetMap footprints (West Bay)"));
+	HighlightSourceCombo->SetSelectedOption(TEXT("Esri map mesh (any building)"));
+	AddField(MapTab, TEXT("Building highlight shape"), HighlightSourceCombo, Sized(HighlightSourceCombo), 16.f);
 	AddField(MapTab, TEXT("3D city layer"), CityKindCombo, Sized(CityKindCombo), 4.f);
 	CityHelpText = MakeCaption(TEXT("CityHelpCaption"), TEXT(""));
 	AddSpaced(MapTab, CityHelpText, 12.f);
@@ -641,6 +647,7 @@ FTASettingsData UTASettingsDialogWidget::CollectDraftSettings() const
 	if (!App.IsEmpty()) { Draft.MailSocketApp = App; }
 	if (GraphicsPresetCombo && !GraphicsPresetCombo->GetSelectedOption().IsEmpty()) { Draft.GraphicsPreset = GraphicsPresetCombo->GetSelectedOption(); }
 	Draft.CityLayerKind = GetSelectedCityLayerKind();
+	if (HighlightSourceCombo) { Draft.BuildingHighlightSource = HighlightSourceCombo->GetSelectedIndex() == 1 ? TEXT("osm") : TEXT("esri"); }
 	if (CityUrlBox) { Draft.CityLayerUrl = TextOf(CityUrlBox); }
 	return Draft;
 }
@@ -782,6 +789,7 @@ void UTASettingsDialogWidget::RefreshFromSubsystems()
 	if (OpenAiModelBox) { OpenAiModelBox->SetText(FText::FromString(Data.OpenAiModel)); }
 	if (CityUrlBox) { CityUrlBox->SetText(FText::FromString(Data.CityLayerUrl)); }
 	SelectCityLayerKind(Data.CityLayerKind);
+	if (HighlightSourceCombo) { HighlightSourceCombo->SetSelectedOption(Data.UsesEsriMeshHighlight() ? TEXT("Esri map mesh (any building)") : TEXT("OpenStreetMap footprints (West Bay)")); }
 	if (MailSocketWsBox) { MailSocketWsBox->SetText(FText::FromString(Data.MailSocketWsUrl)); }
 	if (MailSocketAppBox) { MailSocketAppBox->SetText(FText::FromString(Data.MailSocketApp)); }
 	if (TestResultText) { TestResultText->SetVisibility(ESlateVisibility::Collapsed); }

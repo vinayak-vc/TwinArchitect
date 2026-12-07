@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Twin/TAMeshBuilding.h"
 #include "Components/SlateWrapperTypes.h"
 #include "TAPlayerController.generated.h"
 
@@ -170,13 +171,19 @@ private:
 	/** The colour feedback on buildings: hover (cyan) and selected (amber) shells with an elastic pop, drawn over the footprint from the West Bay data. */
 	UPROPERTY(Transient)
 	TObjectPtr<class ATABuildingHighlightActor> BuildingHighlight;
-	int32 HoverBuildingIndex = INDEX_NONE;
+	int32 HoverBuildingIndex = INDEX_NONE;     // the OpenStreetMap building under the mouse (names), if any
 	int32 SelectedBuildingIndex = INDEX_NONE;
+	FString HoverKey;                          // the building under the mouse (from the Esri mesh or the footprints): empty for none
+	FString SelectedKey;
 	bool EnsureInfoDataset();
 	void UpdateBuildingHover(UWorld* World);
-	/** Draws the shell of a building: the ground under it and its height come from the point the mouse hit (a trace down from there), so no map data has to be known first. */
-	void ShowBuildingShell(int32 Slot, int32 BuildingIndex, const FVector& PickWorld);
-	void SelectBuilding(int32 BuildingIndex, const FVector& PickWorld);
+	/** A complex trace under a screen point (the triangle is known, so the building can be read from the mesh). */
+	bool ComplexTraceAt(const FVector2D& ScreenPos, FHitResult& Out) const;
+	/** The building a hit landed on: from the Esri mesh (Settings > Map > Building highlight shape), or the OpenStreetMap footprint; the other one when the first finds nothing. */
+	bool ResolveBuilding(const FHitResult& Hit, struct FTAResolvedBuilding& Out);
+	void ShowResolved(int32 Slot, const struct FTAResolvedBuilding& R);
+	void SelectResolved(const struct FTAResolvedBuilding& R);
+	FTAMeshBuildingCache MeshCache;
 	/** F: flies the camera to the selected (else the hovered) building and centres it. */
 	void OnFocusBuildingShortcut();
 	/** The last place clicked on the map (F flies there when no building is selected). */

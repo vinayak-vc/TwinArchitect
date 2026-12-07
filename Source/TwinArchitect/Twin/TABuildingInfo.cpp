@@ -89,6 +89,15 @@ TArray<TPair<FString, FString>> FTABuildingInfo::BuildRows(const FInfo& Info, bo
 		if (Info.FootprintAreaM2 > 0.0) { Rows.Emplace(TEXT("Footprint"), FString::Printf(TEXT("%s m2"), *FText::AsNumber(FMath::RoundToInt(Info.FootprintAreaM2)).ToString())); }
 		Rows.Emplace(TEXT("Location"), FString::Printf(TEXT("%.4f, %.4f"), Info.Where.Lat, Info.Where.Lon));
 		Rows.Emplace(TEXT("Source"), TEXT("OpenStreetMap"));
+		if (Info.bMeasured) { Rows.Emplace(TEXT("On the map"), FString::Printf(TEXT("%.0f m tall, %s m2 outline"), Info.MeasuredHeightM, *FText::AsNumber(FMath::RoundToInt(Info.MeasuredAreaM2)).ToString())); }
+	}
+	else if (Info.bMeasured)
+	{
+		Rows.Emplace(TEXT("Height"), FString::Printf(TEXT("%.0f m (measured on the map)"), Info.MeasuredHeightM));
+		Rows.Emplace(TEXT("Footprint"), FString::Printf(TEXT("%s m2 (outline)"), *FText::AsNumber(FMath::RoundToInt(Info.MeasuredAreaM2)).ToString()));
+		Rows.Emplace(TEXT("Location"), FString::Printf(TEXT("%.4f, %.4f"), Info.Where.Lat, Info.Where.Lon));
+		Rows.Emplace(TEXT("Source"), TEXT("Esri 3D Buildings (measured from the map mesh)"));
+		Rows.Emplace(TEXT("Details"), bHaveName ? TEXT("Use and floors come with the West Bay data.") : TEXT("No name or other facts for this building."));
 	}
 	else
 	{

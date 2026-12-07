@@ -767,3 +767,10 @@ What to look at, because only PIE shows it:
 - The hovered building's name is always shown, full, bigger, with a cyan border; the selected one's amber. Hover over a building and check its name appears even from high up.
 - Modes: the guide-bar button cycles Names: smart -> hover -> off (hover = only the hovered / selected name); console ta.names smart|hover|off|on. Remembered.
 - Not done: styling by type (parks as plain text, road names flat along the road): the labels carry no category yet.
+
+## 50. Building highlight from the Esri mesh (2026-12-07)
+- The highlight, the info card and F now read a building from the map's own triangle mesh, so it works for ANY building, with or without OpenStreetMap data: a complex ray gives the tile mesh; the tile's collision mesh is welded by position into connected pieces (once per tile, the last 24 tiles are kept); the piece nearest the hit is the building: its height, the outline of its footprint (convex hull at the base) and its bounds come from the geometry. The map layer of the hit (Buildings3D or terrain / imagery) is asked once per tile.
+- Settings > Map > Building highlight shape: 'Esri map mesh (any building)' (default) or 'OpenStreetMap footprints (West Bay)'. Whichever is chosen, if it finds nothing the other one is tried (nothing is switched off).
+- The info card for a building without data shows its measured height and outline area, the source 'Esri 3D Buildings (measured from the map mesh)', and the name when the labels have one.
+- Log line on every click: 'Building click: Esri mesh, N m tall, ...' or the reason the mesh gave nothing (no collision mesh yet, no piece near the hit, layer class). Paste it if a building does not light up.
+- Known limit: attached buildings that share a wall (same vertices) are welded into ONE piece and highlight together; a building cut by a tile border is highlighted per tile.

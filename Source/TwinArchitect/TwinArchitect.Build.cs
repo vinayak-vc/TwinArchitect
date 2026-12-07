@@ -27,6 +27,7 @@ public class TwinArchitect : ModuleRules
 			"HTTP",
 			"DLSSBlueprint", // DLSS super resolution (the DLSS plugin): see Core/TADlss.h
 			"RHI", "RenderCore", // GPU frame time for the showcase perf report
+			"Chaos", "PhysicsCore", // the map tiles' collision meshes (building shapes from the Esri mesh)
 			"Json",
 			"JsonUtilities",
 			"WebSockets",

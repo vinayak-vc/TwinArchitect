@@ -349,7 +349,7 @@ bool FTASettingsProviderDropdownTest::RunTest(const FString& Parameters)
 		}
 	});
 	// 11 AI / map / graphics inputs + the 3D city layer's dropdown, URL box and key box.
-	TestEqual(TEXT("15 inputs (BT-141 added the Appearance dropdown)"), Inputs, 15);
+	TestEqual(TEXT("16 inputs (BT-141 added the Appearance dropdown, then the building highlight shape dropdown)"), Inputs, 16);
 	TestEqual(TEXT("every input and dropdown sits in a 36 px holder"), WrongHeight, 0);
 	TestEqual(TEXT("every text uses a theme size (no 24 pt default)"), WrongText, 0);
 

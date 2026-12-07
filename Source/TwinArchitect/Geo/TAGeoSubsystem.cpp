@@ -91,6 +91,24 @@ UArcGISMapComponent* UTAGeoSubsystem::GetMapComponent() const
 	return MapActor ? MapActor->GetMapComponent() : nullptr;
 }
 
+int32 UTAGeoSubsystem::ClassifyHit(const FHitResult& Hit)
+{
+	UPrimitiveComponent* Comp = Hit.GetComponent();
+	UArcGISMapComponent* MapComp = GetMapComponent();
+	if (!Comp || !MapComp || Hit.FaceIndex < 0) { return 0; }
+	for (auto It = HitClassCache.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+	if (const int32* Known = HitClassCache.Find(Comp)) { return *Known; }
+	int32 Result = 0;
+	const FArcGISRaycastHit RH = MapComp->GetArcGISRaycastHit(Hit);
+	if (RH.Layer)
+	{
+		const FString Name = RH.Layer->GetName();
+		Result = Name.Equals(TEXT("Buildings3D"), ESearchCase::IgnoreCase) ? 1 : 2;
+	}
+	HitClassCache.Add(Comp, Result);
+	return Result;
+}
+
 bool UTAGeoSubsystem::SetMeshColliders(bool bOn)
 {
 	UArcGISMapComponent* MapComp = GetMapComponent();

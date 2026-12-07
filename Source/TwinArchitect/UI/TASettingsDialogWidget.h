@@ -281,6 +281,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UComboBoxString> CityKindCombo;
 
+	/** Where the building highlight takes its shape from: the Esri mesh or the OpenStreetMap footprints. */
+	UPROPERTY()
+	TObjectPtr<UComboBoxString> HighlightSourceCombo;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> CityGroup;
 
